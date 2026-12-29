@@ -1,0 +1,290 @@
+@model IEnumerable<DB.Models.LoginAttempt>
+@using Web.Controllers
+@using DB.Models
+@{
+    ViewData["Title"] = "Login Attempts";
+    var topUsernames = (List<DashboardController.CountItem>)ViewBag.TopUsernames;
+    var topPasswords = (List<DashboardController.CountItem>)ViewBag.TopPasswords;
+    var topIps = (List<DashboardController.CountItem>)ViewBag.TopIps;
+    var protocolCounts = (List<DashboardController.CountItem>)ViewBag.ProtocolCounts;
+    var timeline = (List<DashboardController.TimelinePoint>)ViewBag.Timeline;
+    var timelineLabels = System.Text.Json.JsonSerializer.Serialize(timeline.Select(p => p.Label));
+    var timelineValues = System.Text.Json.JsonSerializer.Serialize(timeline.Select(p => p.Count));
+    var range = (TimeRange)ViewBag.Range;
+    var protocol = (Protocol?)ViewBag.Protocol;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">Login Attempts</h1>
+    <div class="btn-group" role="group" aria-label="Time range">
+        @{
+            (TimeRange r, string label)[] ranges =
+            [
+                (TimeRange.Hour, "Last hour"),
+                (TimeRange.Day, "Last 24 h"),
+                (TimeRange.Week, "Last week"),
+                (TimeRange.Month, "Last month"),
+                (TimeRange.All, "All time"),
+            ];
+        }
+        @foreach (var (r, label) in ranges)
+        {
+            <a asp-action="Index" asp-route-range="@r" asp-route-protocol="@protocol"
+               class="btn btn-sm @(r == range ? "btn-trassh-active" : "btn-outline-secondary")">@label</a>
+        }
+    </div>
+</div>
+
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3" role="group" aria-label="Protocol filter">
+    <span class="text-muted small me-1">Protocol:</span>
+    <a asp-action="Index" asp-route-range="@range"
+       class="btn btn-sm @(protocol == null ? "btn-trassh-active" : "btn-outline-secondary")">All</a>
+    @foreach (var p in Enum.GetValues<Protocol>())
+    {
+        // Clicking the active chip again clears the filter (toggle off).
+        <a asp-action="Index" asp-route-range="@range" asp-route-protocol="@(protocol == p ? null : (object?)p)"
+           class="btn btn-sm @(protocol == p ? "btn-trassh-active" : "btn-outline-secondary")">@p.ToString().ToUpperInvariant()</a>
+    }
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-4">
+        <div class="card">
+            <div class="card-body">
+                <div class="text-muted small">Total attempts</div>
+                <div class="fs-2 fw-bold">@ViewBag.TotalAttempts</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-4">
+        <div class="card">
+            <div class="card-body">
+                <div class="text-muted small">Unique IPs</div>
+                <div class="fs-2 fw-bold">@ViewBag.UniqueIps</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-4">
+        <div class="card">
+            <div class="card-body">
+                <div class="text-muted small">Unique usernames</div>
+                <div class="fs-2 fw-bold">@ViewBag.UniqueUsers</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-lg-12">
+        <div class="card">
+            <div class="card-header">@ViewBag.TimelineTitle</div>
+            <div class="card-body">
+                <canvas id="timelineChart" height="80"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    @{
+        RenderTop("Top usernames", topUsernames);
+        RenderTop("Top passwords", topPasswords);
+        RenderTop("Top IP addresses", topIps);
+    }
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-lg-12">
+        <div class="card">
+            <div class="card-header">Attempts by protocol</div>
+            <div class="card-body d-flex flex-wrap gap-2">
+                @{
+                    var protocolCountsBy = protocolCounts.ToDictionary(c => c.Name, c => c.Count);
+                }
+                @foreach (var p in Enum.GetValues<Protocol>())
+                {
+                    var name = p.ToString();
+                    var count = protocolCountsBy.TryGetValue(name, out var c) ? c : 0;
+                    var selected = protocol == p;
+                    // Clicking the active protocol again clears the filter (toggle off).
+                    <a asp-action="Index" asp-route-range="@range" asp-route-protocol="@(selected ? null : (object?)p)"
+                       class="btn btn-sm @(selected ? "btn-trassh-active" : "btn-outline-secondary")">
+                        @name.ToUpperInvariant() <span class="fw-bold">@count</span>
+                    </a>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@{
+    int page = (int)ViewBag.Page;
+    int totalPages = (int)ViewBag.TotalPages;
+    int pageSize = (int)ViewBag.PageSize;
+    int totalAttempts = (int)ViewBag.TotalAttempts;
+    var range2 = (TimeRange)ViewBag.Range;
+    int shownFrom = totalAttempts == 0 ? 0 : (page - 1) * pageSize + 1;
+    int shownTo = Math.Min(page * pageSize, totalAttempts);
+    // Window of page numbers around the current page.
+    int windowStart = Math.Max(1, page - 3);
+    int windowEnd = Math.Min(totalPages, windowStart + 6);
+    windowStart = Math.Max(1, windowEnd - 6);
+
+    string ProtocolBadgeClass(Protocol p) => p switch
+    {
+        Protocol.Ssh => "badge text-bg-info",
+        Protocol.Http => "badge text-bg-warning",
+        Protocol.Ftp => "badge text-bg-primary",
+        Protocol.Telnet => "badge text-bg-secondary",
+        Protocol.Pop3 => "badge text-bg-danger",
+        Protocol.Smtp => "badge text-bg-success",
+        Protocol.Imap => "badge text-bg-dark",
+        _ => "badge text-bg-light",
+    };
+}
+
+<div class="card">
+    <div class="card-body p-0">
+        <table class="table table-striped table-hover mb-0 align-middle">
+            <thead>
+                <tr>
+                    <th class="ps-3">Time (UTC)</th>
+                    <th>Protocol</th>
+                    <th>IP address</th>
+                    <th>Username</th>
+                    <th>Password</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Any())
+                {
+                    @foreach (var a in Model)
+                    {
+                        <tr>
+                            <td class="ps-3">@a.Timestamp.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                            <td><span class="@ProtocolBadgeClass(a.Protocol)">@a.Protocol.ToString().ToUpperInvariant()</span></td>
+                            <td>@a.IPAddress</td>
+                            <td><code>@a.Username</code></td>
+                            <td><code>@a.Password</code></td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr>
+                        <td colspan="5" class="text-center text-muted py-4">No login attempts captured yet.</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    @if (totalPages > 1 || totalAttempts > 0)
+    {
+        <div class="card-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span class="text-muted small">
+                Showing @shownFrom–@shownTo of @totalAttempts
+            </span>
+            @if (totalPages > 1)
+            {
+                <nav aria-label="Attempts pages">
+                    <ul class="pagination pagination-sm mb-0">
+                        <li class="page-item @(page <= 1 ? "disabled" : "")">
+                            <a class="page-link" asp-action="Index" asp-route-range="@range2" asp-route-protocol="@protocol" asp-route-page="1" aria-label="First">&laquo;</a>
+                        </li>
+                        <li class="page-item @(page <= 1 ? "disabled" : "")">
+                            <a class="page-link" asp-action="Index" asp-route-range="@range2" asp-route-protocol="@protocol" asp-route-page="@(page - 1)" aria-label="Previous">&lsaquo;</a>
+                        </li>
+                        @if (windowStart > 1)
+                        {
+                            <li class="page-item disabled"><span class="page-link">…</span></li>
+                        }
+                        @for (int p = windowStart; p <= windowEnd; p++)
+                        {
+                            <li class="page-item @(p == page ? "active" : "")">
+                                <a class="page-link" asp-action="Index" asp-route-range="@range2" asp-route-protocol="@protocol" asp-route-page="@p">@p</a>
+                            </li>
+                        }
+                        @if (windowEnd < totalPages)
+                        {
+                            <li class="page-item disabled"><span class="page-link">…</span></li>
+                        }
+                        <li class="page-item @(page >= totalPages ? "disabled" : "")">
+                            <a class="page-link" asp-action="Index" asp-route-range="@range2" asp-route-protocol="@protocol" asp-route-page="@(page + 1)" aria-label="Next">&rsaquo;</a>
+                        </li>
+                        <li class="page-item @(page >= totalPages ? "disabled" : "")">
+                            <a class="page-link" asp-action="Index" asp-route-range="@range2" asp-route-protocol="@protocol" asp-route-page="@totalPages" aria-label="Last">&raquo;</a>
+                        </li>
+                    </ul>
+                </nav>
+            }
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script src="/lib/chart.umd.js"></script>
+    <script>
+        const ctx = document.getElementById('timelineChart');
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: @Html.Raw(timelineLabels),
+                datasets: [{
+                    label: 'Attempts',
+                    data: @Html.Raw(timelineValues),
+                    borderColor: '#20c997',
+                    backgroundColor: 'rgba(32, 201, 151, 0.2)',
+                    fill: true,
+                    tension: 0.25,
+                    pointRadius: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    x: {
+                        ticks: { maxTicksLimit: 14, color: '#adb5bd' },
+                        grid: { color: 'rgba(173, 181, 189, 0.1)' }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        ticks: { precision: 0, color: '#adb5bd' },
+                        grid: { color: 'rgba(173, 181, 189, 0.1)' }
+                    }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+    </script>
+}
+
+@{
+    void RenderTop(string title, List<DashboardController.CountItem> items)
+    {
+        <div class="col-lg-4">
+            <div class="card h-100">
+                <div class="card-header">@title</div>
+                <div class="card-body p-0">
+                    <table class="table table-sm mb-0 align-middle">
+                        <tbody>
+                            @if (items.Any())
+                            {
+                                @foreach (var item in items)
+                                {
+                                    <tr>
+                                        <td class="ps-3 text-truncate" style="max-width:0"><code>@item.Name</code></td>
+                                        <td class="text-end pe-3">@item.Count</td>
+                                    </tr>
+                                }
+                            }
+                            else
+                            {
+                                <tr><td class="text-center text-muted py-3">No data yet.</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+}

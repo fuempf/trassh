@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <!-- userSpaceOnUse: objectBoundingBox is degenerate on zero-height lines -->
+    <linearGradient id="trassh-teal" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="64" y2="64">
+      <stop offset="0" stop-color="#5fd6bd"/>
+      <stop offset="1" stop-color="#14b8a6"/>
+    </linearGradient>
+  </defs>
+  <!-- lid handle -->
+  <path d="M26 12.5 v-2.5 a2 2 0 0 1 2 -2 h8 a2 2 0 0 1 2 2 v2.5"
+        fill="none" stroke="url(#trassh-teal)" stroke-width="3" stroke-linecap="round"/>
+  <!-- lid -->
+  <rect x="9" y="14.5" width="46" height="5" rx="2.5" fill="url(#trassh-teal)"/>
+  <!-- bin body: tapered, rounded at the bottom -->
+  <path d="M15 24 h34 l-3 29.5 a4 4 0 0 1 -4 3.5 h-20 a4 4 0 0 1 -4 -3.5 z"
+        fill="#212529" stroke="url(#trassh-teal)" stroke-width="3" stroke-linejoin="round"/>
+<!-- ssh prompt >_ inside -->
+  <polyline points="23.5,33 28,38 23.5,43" fill="none" stroke="url(#trassh-teal)"
+            stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="30" y1="44" x2="35.5" y2="44" stroke="url(#trassh-teal)"
+        stroke-width="3.2" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,48 @@
+﻿<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark" data-lte-theme-resolved style="color-scheme: dark;">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Trassh</title>
+    <script type="importmap"></script>
+    <link rel="stylesheet" href="/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="/lib/bootstrap-icons/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="/lib/adminlte4/dist/css/adminlte.min.css" />
+    <link rel="stylesheet" href="/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="/Web.styles.css" asp-append-version="true" />
+
+    <link rel="icon" type="image/svg+xml" href="/img/logo.svg" />
+</head>
+<body>
+    <header>
+        <nav class="navbar trassh-navbar mb-4">
+            <div class="container-fluid px-4">
+                <a class="navbar-brand mb-0 h1" asp-area="" asp-controller="Dashboard" asp-action="Index">
+                    <img src="/img/logo.svg" width="52" height="52" alt="Trassh logo" class="brand-logo" />
+                    <span class="brand-name">Trassh</span>
+                </a>
+                <span class="brand-tag d-none d-sm-flex align-items-center gap-3" id="honeypot-status" title="Checking honeypot status…">
+                    <span class="text-muted small">Checking…</span>
+                </span>
+            </div>
+        </nav>
+    </header>
+    <div class="container">
+        <main role="main" class="pb-3 ">
+            @RenderBody()
+        </main>
+    </div>
+
+    <footer class="border-top footer text-muted">
+        <div class="container">
+            &copy; 2026 - Trassh
+        </div>
+    </footer>
+    <script src="/lib/jquery/dist/jquery.min.js"></script>
+    <script src="/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/lib/adminlte4/dist/js/adminlte.min.js"></script>
+    <script src="/js/site.js" asp-append-version="true"></script>
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+    "csharp-dev-tools.entityFramework.migrationPreferences": {
+        "trassh.slnx": {
+            "startupProject": "Web\\Web.csproj",
+            "migrationsProject": "DB\\DB.csproj",
+            "dbContextClass": "TrasshContext",
+            "migrationsFolder": "Migrations"
+        }
+    }
+}

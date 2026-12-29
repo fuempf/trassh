@@ -1,0 +1,12 @@
+# Build output
+bin/
+obj/
+
+# Node dependencies
+node_modules/
+
+# VS Code C# Dev Tools - Auto-generated runners
+.vscodecsdt/Runners/
+
+# SSH honeypot host key (private key material)
+Web/App_Data/
