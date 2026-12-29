@@ -1,0 +1,52 @@
+# Trassh honeypot + PostgreSQL
+#
+# Usage:
+#   docker compose up -d --build
+#   dashboard: http://localhost:5004
+#
+# Optional environment overrides for the trassh service:
+#   ConnectionStrings__DefaultConnection  (already set below)
+#   GeoIp__LicenseKey                     (enables GeoLite2 auto-download)
+#   Honeypots__<Protocol>__Enabled / __Port
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: trassh
+      POSTGRES_USER: trassh
+      POSTGRES_PASSWORD: change-me-please
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trassh -d trassh"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  trassh:
+    build: .
+    image: forgejo.actun.de/karol/trassh:latest
+    ports:
+      - "5004:5004"   # dashboard
+      - "2222:2222"   # SSH
+      - "8080:8080"   # HTTP
+      - "2121:2121"   # FTP
+      - "2323:2323"   # Telnet
+      - "1110:1110"   # POP3
+      - "1025:1025"   # SMTP
+      - "1143:1143"   # IMAP
+    environment:
+      ConnectionStrings__DefaultConnection: "Server=db;Port=5432;Database=trassh;Username=trassh;Password=change-me-please"
+      # GeoIp__LicenseKey: "your-maxmind-license-key"
+    volumes:
+      - appdata:/app/App_Data   # SSH host key + GeoLite2 database survive restarts
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  dbdata:
+  appdata:

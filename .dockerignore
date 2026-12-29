@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+**/node_modules/
+**/.vs/
+**/.vscode/
+Web/App_Data/
+Web/Properties/launchSettings.json
+.git/
+.gitignore
+README.md

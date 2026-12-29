@@ -69,6 +69,20 @@ It listens on several common authentication ports, captures every login attempt
    curl ftp://localhost:2121 -u user:pass
    ```
 
+## Docker
+
+A `docker-compose.yml` runs Trassh together with its own PostgreSQL:
+
+```powershell
+docker compose up -d --build
+```
+
+Dashboard: <http://localhost:5004>. The compose file maps all honeypot ports and keeps
+the database and `App_Data` (SSH host key, GeoLite2 database) in named volumes.
+Change the PostgreSQL password in the file before exposing it to a network. Settings can
+be overridden via environment variables, e.g. `GeoIp__LicenseKey` or
+`Honeypots__Telnet__Enabled=false`.
+
 ## Configuration
 
 All honeypot settings live in `Web/appsettings.json` under the `Honeypots` section.
