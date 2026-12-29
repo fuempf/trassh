@@ -2,7 +2,7 @@ using System.Net;
 using System.Text;
 using DB.Models;
 
-namespace Web.Services;
+namespace Honeypots;
 
 /// <summary>
 /// HTTP honeypot: challenges every request with 401 Basic auth (realm

@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace Web.Services;
+namespace Honeypots;
 
 /// <summary>
 /// Minimal helper for line-oriented text protocols: reads CRLF/LF-terminated

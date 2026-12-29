@@ -2,7 +2,7 @@ using System.Net;
 using DB;
 using DB.Models;
 
-namespace Web.Services;
+namespace Honeypots;
 
 /// <summary>
 /// Single write path for captured credentials, shared by all honeypot protocols.

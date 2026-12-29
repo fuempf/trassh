@@ -8,7 +8,7 @@ using Microsoft.DevTunnels.Ssh;
 using Microsoft.DevTunnels.Ssh.Events;
 using DB.Models;
 
-namespace Web.Services;
+namespace Honeypots;
 
 /// <summary>
 /// SSH honeypot: accepts connections, captures every credential attempt,

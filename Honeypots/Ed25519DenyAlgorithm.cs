@@ -3,7 +3,7 @@ using Microsoft.DevTunnels.Ssh.Algorithms;
 using Microsoft.DevTunnels.Ssh.IO;
 using Buffer = Microsoft.DevTunnels.Ssh.Buffer;
 
-namespace Web.Services;
+namespace Honeypots;
 
 /// <summary>
 /// Deny-only <c>ssh-ed25519</c> public key algorithm.

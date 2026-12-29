@@ -3,7 +3,7 @@ using System.Net.Sockets;
 using System.Text;
 using DB.Models;
 
-namespace Web.Services;
+namespace Honeypots;
 
 /// <summary>
 /// SMTP honeypot: captures credentials sent via AUTH LOGIN / AUTH PLAIN

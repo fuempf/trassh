@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using DB.Models;
 
-namespace Web.Services;
+namespace Honeypots;
 
 /// <summary>
 /// POP3 honeypot: captures USER/PASS pairs and denies authorization.

@@ -3,7 +3,7 @@ using System.Net.Sockets;
 using System.Text;
 using DB.Models;
 
-namespace Web.Services;
+namespace Honeypots;
 
 /// <summary>
 /// Telnet honeypot: sends login/password prompts and captures whatever the

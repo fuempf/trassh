@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using DB.Models;
 
-namespace Web.Services;
+namespace Honeypots;
 
 /// <summary>
 /// FTP honeypot: speaks just enough of the protocol to collect USER/PASS pairs,

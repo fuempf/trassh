@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using DB.Models;
 
-namespace Web.Services;
+namespace Honeypots;
 
 /// <summary>
 /// Base class for TCP-based honeypot services: owns the dual-stack listener,

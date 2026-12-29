@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using DB.Models;
 
-namespace Web.Services;
+namespace Honeypots;
 
 /// <summary>
 /// IMAP honeypot: captures credentials from tagged LOGIN commands and denies them.

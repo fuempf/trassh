@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using DB.Models;
 
-namespace Web.Services;
+namespace Honeypots;
 
 /// <summary>
 /// Shared, thread-safe status of all honeypot services, updated by the protocol
