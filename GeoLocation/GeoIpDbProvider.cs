@@ -2,7 +2,7 @@ using System.Formats.Tar;
 using System.IO.Compression;
 using MaxMind.GeoIP2;
 
-namespace Honeypots;
+namespace GeoLocation;
 
 /// <summary>
 /// Owns the GeoLite2 City database. Loads the .mmdb from disk and hot-reloads it

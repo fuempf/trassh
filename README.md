@@ -25,6 +25,7 @@ It listens on several common authentication ports, captures every login attempt
 |---------|-------------|
 | `Web`   | ASP.NET Core MVC dashboard (AdminLTE-style dark theme): live status, timeline, top usernames/passwords/IPs, per-protocol filtering, paging |
 | `Honeypots` | Class library with all honeypot services (`BackgroundService`s), the shared TCP listener base, attempt logging and status tracking |
+| `GeoLocation` | Class library for async IP geolocation: MaxMind database provider (auto-download + hot-swap) and the background lookup worker |
 | `DB`    | Entity Framework Core data layer (`LoginAttempt` entity, PostgreSQL via Npgsql, migrations) |
 
 ## Requirements

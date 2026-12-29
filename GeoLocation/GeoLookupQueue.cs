@@ -1,7 +1,7 @@
 using System.Net;
 using System.Threading.Channels;
 
-namespace Honeypots;
+namespace GeoLocation;
 
 /// <summary>
 /// Bounded fire-and-forget queue of attempts that still need IP geolocation.

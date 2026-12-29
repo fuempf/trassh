@@ -3,7 +3,7 @@ using System.Net;
 using DB;
 using Microsoft.EntityFrameworkCore;
 
-namespace Honeypots;
+namespace GeoLocation;
 
 /// <summary>
 /// Resolves source IPs of captured login attempts to country/city without ever

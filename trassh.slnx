@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="DB/DB.csproj" Id="4d8698c6-f923-b9e9-368a-3a1635043fd5" />
+  <Project Path="GeoLocation/GeoLocation.csproj" />
   <Project Path="Honeypots/Honeypots.csproj" />
   <Project Path="Web/Web.csproj" Id="5ae73493-7592-b5a5-ccfc-24ee298e08ce" />
 </Solution>
