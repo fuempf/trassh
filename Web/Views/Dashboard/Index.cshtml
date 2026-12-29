@@ -225,18 +225,23 @@
     <script src="/lib/chart.umd.js"></script>
     <script>
         const ctx = document.getElementById('timelineChart');
+        const tlLabels = @Html.Raw(timelineLabels);
+        const tlValues = @Html.Raw(timelineValues);
         new Chart(ctx, {
             type: 'line',
             data: {
-                labels: @Html.Raw(timelineLabels),
+                labels: tlLabels,
                 datasets: [{
                     label: 'Attempts',
-                    data: @Html.Raw(timelineValues),
+                    data: tlValues,
                     borderColor: '#20c997',
                     backgroundColor: 'rgba(32, 201, 151, 0.2)',
                     fill: true,
                     tension: 0.25,
-                    pointRadius: 0
+                    // With few buckets there is no visible line segment,
+                    // so draw the points instead (e.g. "All time" with one day).
+                    pointRadius: tlLabels.length <= 31 ? 4 : 0,
+                    pointBackgroundColor: '#20c997'
                 }]
             },
             options: {
