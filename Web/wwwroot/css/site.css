@@ -121,7 +121,7 @@ body > .container {
 
 /* Reddish accents on top of the AdminLTE dark gray theme */
 .card-header {
-  color: var(--trassh-accent-light);
+  color: #f8f9fa;
   font-weight: 600;
   letter-spacing: 0.02em;
 }
