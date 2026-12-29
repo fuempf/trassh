@@ -133,6 +133,14 @@ public class DashboardController : Controller
             .Select(g => new CountItem(g.Key.ToString(), g.Count()))
             .ToListAsync();
 
+        ViewBag.TopCountries = await Filter()
+            .Where(a => a.Country != null)
+            .GroupBy(a => a.Country!)
+            .OrderByDescending(g => g.Count())
+            .Take(10)
+            .Select(g => new CountItem(g.Key, g.Count()))
+            .ToListAsync();
+
         // Timeline: bucket size adapts to the selected range.
         var raw = await Filter().Select(a => a.Timestamp).ToListAsync();
 

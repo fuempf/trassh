@@ -18,6 +18,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="MaxMind.GeoIP2" Version="6.2.0" />
     <PackageReference Include="Microsoft.DevTunnels.Ssh" Version="3.12.42" />
     <PackageReference Include="Microsoft.DevTunnels.Ssh.Tcp" Version="3.12.42" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="11.0.1" />

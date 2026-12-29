@@ -13,7 +13,10 @@ builder.Services.AddDbContext<TrasshContext>(options =>
 // Add services to the container.
 builder.Services.AddControllersWithViews();
 builder.Services.AddSingleton<HoneypotStatus>();
+builder.Services.AddSingleton<GeoLookupQueue>();
+builder.Services.AddSingleton<GeoIpDbProvider>();
 builder.Services.AddSingleton<AttemptLogger>();
+builder.Services.AddHostedService<GeoLookupService>();
 builder.Services.AddHostedService<SshHoneypotService>();
 builder.Services.AddHostedService<HttpHoneypotService>();
 builder.Services.AddHostedService<FtpHoneypotService>();

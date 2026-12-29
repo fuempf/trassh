@@ -95,6 +95,32 @@ needs a URL ACL, e.g. `netsh http add urlacl url=http://+:8080/ user=Everyone`).
 
 The SSH host key is generated on first run and stored in `Web/App_Data/` (git-ignored).
 
+## IP geolocation
+
+Each captured attempt is enriched with **country and city** in the background
+(the credential capture itself never waits for the lookup). Resolution uses the
+offline [MaxMind GeoLite2 City](https://dev.maxmind.com/geoip/geolite2-free-geolocation-data)
+database — no runtime external calls.
+
+```jsonc
+"GeoIp": {
+  "Enabled": true,
+  "LicenseKey": "",            // or set env var MAXMIND_LICENSE_KEY
+  "DatabasePath": "App_Data/GeoLite2-City.mmdb",
+  "RefreshDays": 7             // re-download when the file is older than this
+}
+```
+
+- **Setup:** put your (free) MaxMind license key in `GeoIp:LicenseKey` or the
+  `MAXMIND_LICENSE_KEY` environment variable. On startup Trassh downloads the
+  database to `Web/App_Data/GeoLite2-City.mmdb` automatically and refreshes it
+  when older than `RefreshDays`.
+- **Manual swap:** just drop any MaxMind-format `.mmdb` (GeoLite2, GeoIP2, or a
+  compatible DB-IP/IPinfo file) at `DatabasePath`. The service detects the changed
+  file and hot-reloads it — no restart needed.
+- Without a database everything still works; locations show as `—`.
+  Loopback/private IPs are labeled `Local`.
+
 ## Notes & limitations
 
 - All listeners are dual-stack (IPv4 + IPv6) so `localhost` works on both.

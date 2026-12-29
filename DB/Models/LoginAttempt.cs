@@ -16,4 +16,9 @@ public class LoginAttempt
 
     public required Protocol Protocol { get; set; }
 
+    /// <summary>Resolved country name (or code), filled asynchronously. Null = unresolved/unknown.</summary>
+    public String? Country { get; set; }
+
+    /// <summary>Resolved city name, filled asynchronously. Null = unresolved/unknown.</summary>
+    public String? City { get; set; }
 }

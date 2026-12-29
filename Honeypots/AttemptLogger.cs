@@ -11,15 +11,18 @@ public class AttemptLogger
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly HoneypotStatus _status;
+    private readonly GeoLookupQueue _geoQueue;
     private readonly ILogger<AttemptLogger> _logger;
 
     public AttemptLogger(
         IServiceScopeFactory scopeFactory,
         HoneypotStatus status,
+        GeoLookupQueue geoQueue,
         ILogger<AttemptLogger> logger)
     {
         _scopeFactory = scopeFactory;
         _status = status;
+        _geoQueue = geoQueue;
         _logger = logger;
     }
 
@@ -33,9 +36,10 @@ public class AttemptLogger
             using var scope = _scopeFactory.CreateScope();
             var dbContext = scope.ServiceProvider.GetRequiredService<TrasshContext>();
 
+            var id = Guid.NewGuid();
             dbContext.LoginAttempts.Add(new LoginAttempt
             {
-                ID = Guid.NewGuid(),
+                ID = id,
                 Username = username,
                 Password = password,
                 IPAddress = ipAddress,
@@ -44,6 +48,8 @@ public class AttemptLogger
             });
             await dbContext.SaveChangesAsync();
             _status.For(protocol).RecordAttempt();
+            // Fire-and-forget: geolocation happens in the background.
+            _geoQueue.Enqueue(id, ipAddress);
         }
         catch (Exception ex)
         {

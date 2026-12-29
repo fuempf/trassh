@@ -6,6 +6,7 @@
     var topUsernames = (List<DashboardController.CountItem>)ViewBag.TopUsernames;
     var topPasswords = (List<DashboardController.CountItem>)ViewBag.TopPasswords;
     var topIps = (List<DashboardController.CountItem>)ViewBag.TopIps;
+    var topCountries = (List<DashboardController.CountItem>)ViewBag.TopCountries;
     var protocolCounts = (List<DashboardController.CountItem>)ViewBag.ProtocolCounts;
     var timeline = (List<DashboardController.TimelinePoint>)ViewBag.Timeline;
     var timelineLabels = System.Text.Json.JsonSerializer.Serialize(timeline.Select(p => p.Label));
@@ -90,6 +91,7 @@
         RenderTop("Top usernames", topUsernames);
         RenderTop("Top passwords", topPasswords);
         RenderTop("Top IP addresses", topIps);
+        RenderTop("Top countries", topCountries);
     }
 </div>
 
@@ -130,6 +132,14 @@
     int windowEnd = Math.Min(totalPages, windowStart + 6);
     windowStart = Math.Max(1, windowEnd - 6);
 
+    string LocationText(DB.Models.LoginAttempt a)
+    {
+        if (a.Country == null && a.City == null) return "—";
+        if (a.Country == "Local") return "Local";
+        if (string.IsNullOrEmpty(a.City)) return a.Country ?? "—";
+        return string.IsNullOrEmpty(a.Country) ? a.City : $"{a.City}, {a.Country}";
+    }
+
     string ProtocolBadgeClass(Protocol p) => p switch
     {
         Protocol.Ssh => "badge text-bg-info",
@@ -151,6 +161,7 @@
                     <th class="ps-3">Time (UTC)</th>
                     <th>Protocol</th>
                     <th>IP address</th>
+                    <th>Location</th>
                     <th>Username</th>
                     <th>Password</th>
                 </tr>
@@ -164,6 +175,7 @@
                             <td class="ps-3">@a.Timestamp.ToString("yyyy-MM-dd HH:mm:ss")</td>
                             <td><span class="@ProtocolBadgeClass(a.Protocol)">@a.Protocol.ToString().ToUpperInvariant()</span></td>
                             <td>@a.IPAddress</td>
+                            <td>@LocationText(a)</td>
                             <td><code>@a.Username</code></td>
                             <td><code>@a.Password</code></td>
                         </tr>
@@ -172,7 +184,7 @@
                 else
                 {
                     <tr>
-                        <td colspan="5" class="text-center text-muted py-4">No login attempts captured yet.</td>
+                        <td colspan="6" class="text-center text-muted py-4">No login attempts captured yet.</td>
                     </tr>
                 }
             </tbody>
@@ -270,7 +282,7 @@
 @{
     void RenderTop(string title, List<DashboardController.CountItem> items)
     {
-        <div class="col-lg-4">
+        <div class="col-lg-3">
             <div class="card h-100">
                 <div class="card-header">@title</div>
                 <div class="card-body p-0">
