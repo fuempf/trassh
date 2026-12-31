@@ -13,17 +13,20 @@ public class AttemptLogger
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly HoneypotStatus _status;
     private readonly GeoLookupQueue _geoQueue;
+    private readonly AttemptNotifier _notifier;
     private readonly ILogger<AttemptLogger> _logger;
 
     public AttemptLogger(
         IServiceScopeFactory scopeFactory,
         HoneypotStatus status,
         GeoLookupQueue geoQueue,
+        AttemptNotifier notifier,
         ILogger<AttemptLogger> logger)
     {
         _scopeFactory = scopeFactory;
         _status = status;
         _geoQueue = geoQueue;
+        _notifier = notifier;
         _logger = logger;
     }
 
@@ -49,6 +52,7 @@ public class AttemptLogger
             });
             await dbContext.SaveChangesAsync();
             _status.For(protocol).RecordAttempt();
+            _notifier.Notify();
             // Fire-and-forget: geolocation happens in the background.
             _geoQueue.Enqueue(id, ipAddress);
         }

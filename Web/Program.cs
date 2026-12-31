@@ -2,6 +2,7 @@ using DB;
 using GeoLocation;
 using Microsoft.EntityFrameworkCore;
 using Honeypots;
+using Web.Live;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -14,6 +15,9 @@ builder.Services.AddDbContext<TrasshContext>(options =>
 // Add services to the container.
 builder.Services.AddControllersWithViews();
 builder.Services.AddSingleton<HoneypotStatus>();
+builder.Services.AddSingleton<AttemptNotifier>();
+builder.Services.AddSingleton<DashboardSnapshotService>();
+builder.Services.AddSingleton<LiveDashboardWebSocket>();
 builder.Services.AddSingleton<GeoLookupQueue>();
 // The IP2Location CSV is parsed into memory once at startup (see GeoLookupService);
 // replacing the file requires a restart.
@@ -44,7 +48,14 @@ app.UseRouting();
 
 app.UseAuthorization();
 
+app.UseWebSockets();
+
 app.MapStaticAssets();
+
+// Live dashboard updates over WebSockets. Registered before the catch-all MVC route
+// so /dashboard/live is not matched by the controller route.
+app.Map("/dashboard/live", async (HttpContext context, LiveDashboardWebSocket handler) =>
+    await handler.HandleAsync(context));
 
 app.MapControllerRoute(
     name: "default",

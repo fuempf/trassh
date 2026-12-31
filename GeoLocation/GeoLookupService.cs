@@ -16,17 +16,20 @@ public class GeoLookupService : BackgroundService
     private readonly GeoLookupQueue _queue;
     private readonly GeoIpDbProvider _dbProvider;
     private readonly IServiceScopeFactory _scopeFactory;
+    private readonly AttemptNotifier _notifier;
     private readonly ILogger<GeoLookupService> _logger;
 
     public GeoLookupService(
         GeoLookupQueue queue,
         GeoIpDbProvider dbProvider,
         IServiceScopeFactory scopeFactory,
+        AttemptNotifier notifier,
         ILogger<GeoLookupService> logger)
     {
         _queue = queue;
         _dbProvider = dbProvider;
         _scopeFactory = scopeFactory;
+        _notifier = notifier;
         _logger = logger;
     }
 
@@ -83,6 +86,7 @@ public class GeoLookupService : BackgroundService
                 .SetProperty(a => a.Latitude, latitude)
                 .SetProperty(a => a.Longitude, longitude),
                 cancellationToken);
+        _notifier.Notify();
     }
 
     /// <summary>

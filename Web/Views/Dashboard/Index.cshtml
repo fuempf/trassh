@@ -1,41 +1,37 @@
-@model IEnumerable<DB.Models.LoginAttempt>
+@model Web.Live.DashboardData
 @using Web.Controllers
+@using Web.Live
 @using DB.Models
-@using System.Globalization
 @{
     ViewData["Title"] = "Login Attempts";
-    var topUsernames = (List<DashboardController.CountItem>)ViewBag.TopUsernames;
-    var topPasswords = (List<DashboardController.CountItem>)ViewBag.TopPasswords;
-    var topIps = (List<DashboardController.CountItem>)ViewBag.TopIps;
-    var topCountries = (List<DashboardController.CountItem>)ViewBag.TopCountries;
-    var countryCounts = (List<DashboardController.CountItem>)ViewBag.CountryCounts;
-    var countryJson = System.Text.Json.JsonSerializer.Serialize(countryCounts.ToDictionary(c => c.Name, c => c.Count));
-    var protocolCounts = (List<DashboardController.CountItem>)ViewBag.ProtocolCounts;
-    var protocolTimelines = (List<DashboardController.ProtocolTimeline>)ViewBag.ProtocolTimelines;
-    var timelineSeriesJson = System.Text.Json.JsonSerializer.Serialize(
-        protocolTimelines.Select(t => new { protocol = t.Protocol, points = t.Points.Select(p => new { label = p.Label, count = p.Count }) }));
     var range = (TimeRange)ViewBag.Range;
     var protocol = (Protocol?)ViewBag.Protocol;
+    var initialJson = System.Text.Json.JsonSerializer.Serialize(Model, LiveDashboardWebSocket.JsonOptions);
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <h1 class="h3 mb-0">Login Attempts</h1>
-    <div class="btn-group" role="group" aria-label="Time range">
-        @{
-            (TimeRange r, string label)[] ranges =
-            [
-                (TimeRange.Hour, "Last hour"),
-                (TimeRange.Day, "Last 24 h"),
-                (TimeRange.Week, "Last week"),
-                (TimeRange.Month, "Last month"),
-                (TimeRange.All, "All time"),
-            ];
-        }
-        @foreach (var (r, label) in ranges)
-        {
-            <a asp-action="Index" asp-route-range="@r" asp-route-protocol="@protocol"
-               class="btn btn-sm @(r == range ? "btn-trassh-active" : "btn-outline-secondary")">@label</a>
-        }
+    <div class="d-flex align-items-center gap-3">
+        <span id="liveIndicator" class="live-indicator" title="Live updates">
+            <span class="live-dot"></span><span class="live-label small text-muted">connecting…</span>
+        </span>
+        <div class="btn-group" role="group" aria-label="Time range">
+            @{
+                (TimeRange r, string label)[] ranges =
+                [
+                    (TimeRange.Hour, "Last hour"),
+                    (TimeRange.Day, "Last 24 h"),
+                    (TimeRange.Week, "Last week"),
+                    (TimeRange.Month, "Last month"),
+                    (TimeRange.All, "All time"),
+                ];
+            }
+            @foreach (var (r, label) in ranges)
+            {
+                <a asp-action="Index" asp-route-range="@r" asp-route-protocol="@protocol"
+                   class="btn btn-sm @(r == range ? "btn-trassh-active" : "btn-outline-secondary")">@label</a>
+            }
+        </div>
     </div>
 </div>
 
@@ -56,7 +52,7 @@
         <div class="card">
             <div class="card-body">
                 <div class="text-muted small">Total attempts</div>
-                <div class="fs-2 fw-bold">@ViewBag.TotalAttempts</div>
+                <div class="fs-2 fw-bold" id="statTotal">0</div>
             </div>
         </div>
     </div>
@@ -64,7 +60,7 @@
         <div class="card">
             <div class="card-body">
                 <div class="text-muted small">Unique IPs</div>
-                <div class="fs-2 fw-bold">@ViewBag.UniqueIps</div>
+                <div class="fs-2 fw-bold" id="statIps">0</div>
             </div>
         </div>
     </div>
@@ -72,7 +68,7 @@
         <div class="card">
             <div class="card-body">
                 <div class="text-muted small">Unique usernames</div>
-                <div class="fs-2 fw-bold">@ViewBag.UniqueUsers</div>
+                <div class="fs-2 fw-bold" id="statUsers">0</div>
             </div>
         </div>
     </div>
@@ -81,7 +77,7 @@
 <div class="row g-3 mb-4">
     <div class="col-12">
         <div class="card">
-            <div class="card-header">@ViewBag.TimelineTitle</div>
+            <div class="card-header" id="timelineTitle"></div>
             <div class="card-body">
                 <div style="height: 260px">
                     <canvas id="timelineChart"></canvas>
@@ -109,83 +105,21 @@
     </div>
 </div>
 
-<div class="row g-3 mb-4">
-    @{
-        RenderTop("Top usernames", topUsernames);
-        RenderTop("Top passwords", topPasswords);
-        RenderTop("Top IP addresses", topIps);
-        RenderTop("Top countries", topCountries);
-    }
+<div class="row g-3 mb-4" id="topLists">
+    <div class="col-lg-3" data-top="topUsernames"></div>
+    <div class="col-lg-3" data-top="topPasswords"></div>
+    <div class="col-lg-3" data-top="topIps"></div>
+    <div class="col-lg-3" data-top="topCountries"></div>
 </div>
 
 <div class="row g-3 mb-4">
     <div class="col-lg-12">
         <div class="card">
             <div class="card-header">Attempts by protocol</div>
-            <div class="card-body d-flex flex-wrap gap-2">
-                @{
-                    var protocolCountsBy = protocolCounts.ToDictionary(c => c.Name, c => c.Count);
-                }
-                @foreach (var p in Enum.GetValues<Protocol>())
-                {
-                    var name = p.ToString();
-                    var count = protocolCountsBy.TryGetValue(name, out var c) ? c : 0;
-                    var selected = protocol == p;
-                    // Clicking the active protocol again clears the filter (toggle off).
-                    <a asp-action="Index" asp-route-range="@range" asp-route-protocol="@(selected ? null : (object?)p)"
-                       class="btn btn-sm @(selected ? "btn-trassh-active" : "btn-outline-secondary")">
-                        @name.ToUpperInvariant() <span class="fw-bold">@count</span>
-                    </a>
-                }
-            </div>
+            <div class="card-body d-flex flex-wrap gap-2" id="protocolCounts"></div>
         </div>
     </div>
 </div>
-
-@{
-    int page = (int)ViewBag.Page;
-    int totalPages = (int)ViewBag.TotalPages;
-    int pageSize = (int)ViewBag.PageSize;
-    int totalAttempts = (int)ViewBag.TotalAttempts;
-    var range2 = (TimeRange)ViewBag.Range;
-    int shownFrom = totalAttempts == 0 ? 0 : (page - 1) * pageSize + 1;
-    int shownTo = Math.Min(page * pageSize, totalAttempts);
-    // Window of page numbers around the current page.
-    int windowStart = Math.Max(1, page - 3);
-    int windowEnd = Math.Min(totalPages, windowStart + 6);
-    windowStart = Math.Max(1, windowEnd - 6);
-
-    string LocationText(DB.Models.LoginAttempt a)
-    {
-        if (a.Country == null && a.City == null) return "—";
-        if (a.Country == "Local") return "Local";
-        if (string.IsNullOrEmpty(a.City)) return a.Country ?? "—";
-        return string.IsNullOrEmpty(a.Country) ? a.City : $"{a.City}, {a.Country}";
-    }
-
-    // Coordinates are stored per attempt; the location links to an OpenStreetMap view.
-    static string FormatCoord(double value) => value.ToString("0.000000", CultureInfo.InvariantCulture);
-    string LocationMapUrl(DB.Models.LoginAttempt a)
-        => a.Latitude is { } lat && a.Longitude is { } lon
-            ? $"https://www.openstreetmap.org/?mlat={FormatCoord(lat)}&mlon={FormatCoord(lon)}#map=11/{FormatCoord(lat)}/{FormatCoord(lon)}"
-            : string.Empty;
-    string LocationTooltip(DB.Models.LoginAttempt a)
-        => a.Latitude is { } lat && a.Longitude is { } lon
-            ? $"{FormatCoord(lat)}, {FormatCoord(lon)}"
-            : string.Empty;
-
-    string ProtocolBadgeClass(Protocol p) => p switch
-    {
-        Protocol.Ssh => "badge text-bg-info",
-        Protocol.Http => "badge text-bg-warning",
-        Protocol.Ftp => "badge text-bg-primary",
-        Protocol.Telnet => "badge text-bg-secondary",
-        Protocol.Pop3 => "badge text-bg-danger",
-        Protocol.Smtp => "badge text-bg-success",
-        Protocol.Imap => "badge text-bg-dark",
-        _ => "badge text-bg-light",
-    };
-}
 
 <div class="card">
     <div class="card-body p-0">
@@ -200,256 +134,322 @@
                     <th>Password</th>
                 </tr>
             </thead>
-            <tbody>
-                @if (Model.Any())
-                {
-                    @foreach (var a in Model)
-                    {
-                        <tr>
-                            <td class="ps-3">@a.Timestamp.ToString("yyyy-MM-dd HH:mm:ss")</td>
-                            <td><span class="@ProtocolBadgeClass(a.Protocol)">@a.Protocol.ToString().ToUpperInvariant()</span></td>
-                            <td>@a.IPAddress</td>
-                            <td>
-                                @{
-                                    var mapUrl = LocationMapUrl(a);
-                                }
-                                @if (mapUrl.Length > 0)
-                                {
-                                    <a href="@mapUrl" target="_blank" rel="noopener" title="@LocationTooltip(a)">@LocationText(a)</a>
-                                }
-                                else
-                                {
-                                    @LocationText(a)
-                                }
-                            </td>
-                            <td><code>@a.Username</code></td>
-                            <td><code>@a.Password</code></td>
-                        </tr>
-                    }
-                }
-                else
-                {
-                    <tr>
-                        <td colspan="6" class="text-center text-muted py-4">No login attempts captured yet.</td>
-                    </tr>
-                }
-            </tbody>
+            <tbody id="attemptsBody"></tbody>
         </table>
     </div>
-    @if (totalPages > 1 || totalAttempts > 0)
-    {
-        <div class="card-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <span class="text-muted small">
-                Showing @shownFrom–@shownTo of @totalAttempts
-            </span>
-            @if (totalPages > 1)
-            {
-                <nav aria-label="Attempts pages">
-                    <ul class="pagination pagination-sm mb-0">
-                        <li class="page-item @(page <= 1 ? "disabled" : "")">
-                            <a class="page-link" asp-action="Index" asp-route-range="@range2" asp-route-protocol="@protocol" asp-route-page="1" aria-label="First">&laquo;</a>
-                        </li>
-                        <li class="page-item @(page <= 1 ? "disabled" : "")">
-                            <a class="page-link" asp-action="Index" asp-route-range="@range2" asp-route-protocol="@protocol" asp-route-page="@(page - 1)" aria-label="Previous">&lsaquo;</a>
-                        </li>
-                        @if (windowStart > 1)
-                        {
-                            <li class="page-item disabled"><span class="page-link">…</span></li>
-                        }
-                        @for (int p = windowStart; p <= windowEnd; p++)
-                        {
-                            <li class="page-item @(p == page ? "active" : "")">
-                                <a class="page-link" asp-action="Index" asp-route-range="@range2" asp-route-protocol="@protocol" asp-route-page="@p">@p</a>
-                            </li>
-                        }
-                        @if (windowEnd < totalPages)
-                        {
-                            <li class="page-item disabled"><span class="page-link">…</span></li>
-                        }
-                        <li class="page-item @(page >= totalPages ? "disabled" : "")">
-                            <a class="page-link" asp-action="Index" asp-route-range="@range2" asp-route-protocol="@protocol" asp-route-page="@(page + 1)" aria-label="Next">&rsaquo;</a>
-                        </li>
-                        <li class="page-item @(page >= totalPages ? "disabled" : "")">
-                            <a class="page-link" asp-action="Index" asp-route-range="@range2" asp-route-protocol="@protocol" asp-route-page="@totalPages" aria-label="Last">&raquo;</a>
-                        </li>
-                    </ul>
-                </nav>
-            }
-        </div>
-    }
+    <div class="card-footer d-flex flex-wrap justify-content-between align-items-center gap-2" id="paginationFooter" hidden>
+        <span class="text-muted small" id="paginationInfo"></span>
+        <nav aria-label="Attempts pages">
+            <ul class="pagination pagination-sm mb-0" id="paginationList"></ul>
+        </nav>
+    </div>
 </div>
+
+<script id="dashboard-data" type="application/json">@Html.Raw(initialJson)</script>
 
 @section Scripts {
     <script src="/lib/chart.umd.js"></script>
     <script src="/js/country-codes.js"></script>
     <script>
-        // One chart with one line per protocol.
-        const series = @Html.Raw(timelineSeriesJson);
-        const ctx = document.getElementById('timelineChart');
-        const PROTOCOL_COLORS = {
-            Ssh: '#0dcaf0',
-            Http: '#ffc107',
-            Ftp: '#0d6efd',
-            Telnet: '#adb5bd',
-            Pop3: '#dc3545',
-            Smtp: '#198754',
-            Imap: '#6f42c1'
-        };
-
-        // All protocols share the same bucket labels; take them from the first series.
-        const labels = series.length ? series[0].points.map(p => p.label) : [];
-        const datasets = series.map(s => ({
-            label: s.protocol.toUpperCase(),
-            data: s.points.map(p => p.count),
-            borderColor: PROTOCOL_COLORS[s.protocol] || '#20c997',
-            backgroundColor: (PROTOCOL_COLORS[s.protocol] || '#20c997') + '33',
-            fill: false,
-            tension: 0.25,
-            // With few buckets there is no visible line segment,
-            // so draw the points instead (e.g. "All time" with one day).
-            pointRadius: labels.length <= 31 ? 3 : 0,
-            pointHoverRadius: 5,
-            pointBackgroundColor: PROTOCOL_COLORS[s.protocol] || '#20c997'
-        }));
-
-        new Chart(ctx, {
-            type: 'line',
-            data: { labels, datasets },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                // Show the tooltip for the nearest bucket when hovering anywhere
-                // on the chart, not only exactly on a point or the line.
-                interaction: { mode: 'index', intersect: false },
-                scales: {
-                    x: {
-                        ticks: { maxTicksLimit: 14, color: '#adb5bd' },
-                        grid: { color: 'rgba(173, 181, 189, 0.1)' }
-                    },
-                    y: {
-                        beginAtZero: true,
-                        ticks: { precision: 0, color: '#adb5bd' },
-                        grid: { color: 'rgba(173, 181, 189, 0.1)' }
-                    }
-                },
-                plugins: {
-                    legend: {
-                        display: true,
-                        labels: { color: '#dee2e6', usePointStyle: true, boxWidth: 8 }
-                    }
-                }
-            }
-        });
-
-        // --- World map (choropleth): blue = no attempts, red = most attempts ---
         (function () {
-            const container = document.getElementById('worldMap');
-            if (!container) return;
-            const tooltip = document.getElementById('worldMapTooltip');
+            'use strict';
+            const RANGE = '@range';
+            const PROTOCOL = @(protocol == null ? "null" : $"'{protocol}'");
+            const PAGE_SIZE = @((int)ViewBag.PageSize);
 
-            // Country name -> attempt count, mapped to the lowercase ISO ids of world.svg.
-            const counts = @Html.Raw(countryJson);
-
-            let max = 0;
-            const byId = {};
-            for (const [name, count] of Object.entries(counts)) {
-                const id = window.COUNTRY_CODES[name];
-                if (!id) continue;
-                byId[id] = (byId[id] || 0) + count;
-                if (byId[id] > max) max = byId[id];
-            }
-            document.getElementById('worldMapMax').textContent = max.toLocaleString();
-
-            // Deep blue -> blue -> violet -> pink -> red; sqrt scale so small counts stay visible.
-            const stops = [
-                [0.00, [23, 37, 84]],
-                [0.22, [37, 99, 235]],
-                [0.50, [139, 92, 246]],
-                [0.75, [236, 72, 153]],
-                [1.00, [239, 68, 68]],
-            ];
-            function colorFor(t) {
-                for (let i = 1; i < stops.length; i++) {
-                    if (t <= stops[i][0]) {
-                        const [t0, c0] = stops[i - 1];
-                        const [t1, c1] = stops[i];
-                        const f = (t - t0) / (t1 - t0);
-                        const mix = c0.map((v, k) => Math.round(v + (c1[k] - v) * f));
-                        return `rgb(${mix[0]} ${mix[1]} ${mix[2]})`;
-                    }
-                }
-                return 'rgb(239 68 68)';
-            }
-            const scale = c => max === 0 ? 0 : Math.sqrt(c / max);
-            document.getElementById('worldMapLegendBar').style.background =
-                `linear-gradient(to right, ${[0, 0.22, 0.5, 0.75, 1].map(colorFor).join(', ')})`;
-
-            const moveTip = (evt) => {
-                const rect = container.getBoundingClientRect();
-                tooltip.style.left = `${evt.clientX - rect.left}px`;
-                tooltip.style.top = `${evt.clientY - rect.top}px`;
+            const PROTOCOL_COLORS = {
+                Ssh: '#0dcaf0', Http: '#ffc107', Ftp: '#0d6efd', Telnet: '#adb5bd',
+                Pop3: '#dc3545', Smtp: '#198754', Imap: '#6f42c1'
+            };
+            const PROTOCOL_BADGE = {
+                Ssh: 'info', Http: 'warning', Ftp: 'primary', Telnet: 'secondary',
+                Pop3: 'danger', Smtp: 'success', Imap: 'dark'
             };
 
-            fetch('/img/world.svg')
-                .then(r => r.text())
-                .then(text => {
-                    const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
-                    const svg = doc.documentElement;
-                    svg.classList.add('world-map-svg');
+            const esc = s => String(s ?? '');
+            const $id = s => document.getElementById(s);
 
-                    for (const path of svg.querySelectorAll('path[id]')) {
-                        const count = byId[path.id] || 0;
-                        path.style.fill = colorFor(scale(count));
-                        if (!count) continue;
+            // ---------- helpers shared by renderers ----------
+            function locationText(a) {
+                if (!a.country && !a.city) return '—';
+                if (a.country === 'Local') return 'Local';
+                if (!a.city) return a.country || '—';
+                if (!a.country) return a.city;
+                return `${a.city}, ${a.country}`;
+            }
+            function formatCoord(v) { return Number(v).toFixed(6); }
+            function locationMapUrl(a) {
+                return (a.latitude != null && a.longitude != null)
+                    ? `https://www.openstreetmap.org/?mlat=${formatCoord(a.latitude)}&mlon=${formatCoord(a.longitude)}#map=11/${formatCoord(a.latitude)}/${formatCoord(a.longitude)}`
+                    : null;
+            }
 
-                        path.classList.add('world-map-hit');
-                        const name = path.getAttribute('aria-label') || path.id;
-                        path.addEventListener('mouseenter', (e) => {
-                            // SVG has no z-index: re-append so the hover outline is not overdrawn.
-                            path.parentNode.appendChild(path);
-                            tooltip.textContent = `${name} — ${count.toLocaleString()} attempt${count === 1 ? '' : 's'}`;
-                            tooltip.classList.add('visible');
-                            moveTip(e);
-                        });
-                        path.addEventListener('mousemove', moveTip);
-                        path.addEventListener('mouseleave', () => tooltip.classList.remove('visible'));
+            // ---------- stats ----------
+            function renderStats(d) {
+                $id('statTotal').textContent = d.totalAttempts.toLocaleString();
+                $id('statIps').textContent = d.uniqueIps.toLocaleString();
+                $id('statUsers').textContent = d.uniqueUsers.toLocaleString();
+            }
+
+            // ---------- timeline chart ----------
+            let chart = null;
+            function renderTimeline(d) {
+                $id('timelineTitle').textContent = d.timelineTitle;
+                const series = d.protocolTimelines || [];
+                const labels = series.length ? series[0].points.map(p => p.label) : [];
+                const datasets = series.map(s => ({
+                    label: s.protocol.toUpperCase(),
+                    data: s.points.map(p => p.count),
+                    borderColor: PROTOCOL_COLORS[s.protocol] || '#20c997',
+                    backgroundColor: (PROTOCOL_COLORS[s.protocol] || '#20c997') + '33',
+                    fill: false,
+                    tension: 0.25,
+                    // With few buckets there is no visible line segment,
+                    // so draw the points instead (e.g. "All time" with one day).
+                    pointRadius: labels.length <= 31 ? 3 : 0,
+                    pointHoverRadius: 5,
+                    pointBackgroundColor: PROTOCOL_COLORS[s.protocol] || '#20c997'
+                }));
+                if (chart) {
+                    chart.data.labels = labels;
+                    chart.data.datasets = datasets;
+                    chart.update('none');
+                    return;
+                }
+                chart = new Chart($id('timelineChart'), {
+                    type: 'line',
+                    data: { labels, datasets },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        // Tooltip for the nearest bucket when hovering anywhere on the chart.
+                        interaction: { mode: 'index', intersect: false },
+                        scales: {
+                            x: {
+                                ticks: { maxTicksLimit: 14, color: '#adb5bd' },
+                                grid: { color: 'rgba(173, 181, 189, 0.1)' }
+                            },
+                            y: {
+                                beginAtZero: true,
+                                ticks: { precision: 0, color: '#adb5bd' },
+                                grid: { color: 'rgba(173, 181, 189, 0.1)' }
+                            }
+                        },
+                        plugins: {
+                            legend: { display: true, labels: { color: '#dee2e6', usePointStyle: true, boxWidth: 8 } }
+                        }
                     }
-                    container.appendChild(svg);
-                })
-                .catch(() => {
-                    container.innerHTML = '<div class="text-muted small">World map unavailable.</div>';
                 });
+            }
+
+            // ---------- world map ----------
+            const map = {
+                container: $id('worldMap'),
+                tooltip: $id('worldMapTooltip'),
+                paths: {},          // id -> path element
+                counts: {},         // id -> count
+                max: 0,
+                ready: false,
+                stops: [
+                    [0.00, [23, 37, 84]],
+                    [0.22, [37, 99, 235]],
+                    [0.50, [139, 92, 246]],
+                    [0.75, [236, 72, 153]],
+                    [1.00, [239, 68, 68]],
+                ],
+                colorFor(t) {
+                    const stops = this.stops;
+                    for (let i = 1; i < stops.length; i++) {
+                        if (t <= stops[i][0]) {
+                            const [t0, c0] = stops[i - 1];
+                            const [t1, c1] = stops[i];
+                            const f = (t - t0) / (t1 - t0);
+                            const mix = c0.map((v, k) => Math.round(v + (c1[k] - v) * f));
+                            return `rgb(${mix[0]} ${mix[1]} ${mix[2]})`;
+                        }
+                    }
+                    return 'rgb(239 68 68)';
+                },
+                scale(c) { return this.max === 0 ? 0 : Math.sqrt(c / this.max); },
+                recolor() {
+                    for (const [id, path] of Object.entries(this.paths)) {
+                        path.style.fill = this.colorFor(this.scale(this.counts[id] || 0));
+                    }
+                    $id('worldMapMax').textContent = this.max.toLocaleString();
+                },
+                moveTip(evt) {
+                    const rect = this.container.getBoundingClientRect();
+                    this.tooltip.style.left = `${evt.clientX - rect.left}px`;
+                    this.tooltip.style.top = `${evt.clientY - rect.top}px`;
+                },
+                load() {
+                    fetch('/img/world.svg')
+                        .then(r => r.text())
+                        .then(text => {
+                            const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+                            const svg = doc.documentElement;
+                            svg.classList.add('world-map-svg');
+                            for (const path of svg.querySelectorAll('path[id]')) {
+                                this.paths[path.id] = path;
+                                path.style.fill = this.colorFor(0);
+                                const name = path.getAttribute('aria-label') || path.id;
+                                path.addEventListener('mouseenter', (e) => {
+                                    const count = this.counts[path.id] || 0;
+                                    if (!count) return;
+                                    // SVG has no z-index: re-append so the hover outline is not overdrawn.
+                                    path.parentNode.appendChild(path);
+                                    this.tooltip.textContent = `${name} — ${count.toLocaleString()} attempt${count === 1 ? '' : 's'}`;
+                                    this.tooltip.classList.add('visible');
+                                    this.moveTip(e);
+                                });
+                                path.addEventListener('mousemove', (e) => this.moveTip(e));
+                                path.addEventListener('mouseleave', () => this.tooltip.classList.remove('visible'));
+                            }
+                            this.container.appendChild(svg);
+                            this.ready = true;
+                            this.recolor();
+                        })
+                        .catch(() => {
+                            this.container.innerHTML = '<div class="text-muted small">World map unavailable.</div>';
+                        });
+                },
+                render(d) {
+                    const byId = {};
+                    let max = 0;
+                    for (const c of d.countryCounts || []) {
+                        const id = window.COUNTRY_CODES[c.name];
+                        if (!id) continue;
+                        byId[id] = (byId[id] || 0) + c.count;
+                        if (byId[id] > max) max = byId[id];
+                    }
+                    this.counts = byId;
+                    this.max = max;
+                    if (this.ready) this.recolor();
+                }
+            };
+            $id('worldMapLegendBar').style.background =
+                `linear-gradient(to right, ${[0, 0.22, 0.5, 0.75, 1].map(t => map.colorFor(t)).join(', ')})`;
+            map.load();
+
+            // ---------- top lists ----------
+            const TOP_TITLES = { topUsernames: 'Top usernames', topPasswords: 'Top passwords', topIps: 'Top IP addresses', topCountries: 'Top countries' };
+            function renderTopLists(d) {
+                for (const [key, title] of Object.entries(TOP_TITLES)) {
+                    const col = document.querySelector(`#topLists [data-top="${key}"]`);
+                    const items = d[key] || [];
+                    const rows = items.length
+                        ? items.map(i => `<tr><td class="ps-3 text-truncate" style="max-width:0"><code>${esc(i.name)}</code></td><td class="text-end pe-3">${i.count}</td></tr>`).join('')
+                        : '<tr><td class="text-center text-muted py-3">No data yet.</td></tr>';
+                    col.innerHTML = `<div class="card h-100"><div class="card-header">${title}</div><div class="card-body p-0"><table class="table table-sm mb-0 align-middle"><tbody>${rows}</tbody></table></div></div>`;
+                }
+            }
+
+            // ---------- protocol counts ----------
+            function filterUrl(protocolParam, pageParam) {
+                const p = new URLSearchParams();
+                p.set('range', RANGE);
+                if (protocolParam) p.set('protocol', protocolParam);
+                if (pageParam) p.set('page', pageParam);
+                return '?' + p.toString();
+            }
+            function renderProtocolCounts(d) {
+                const counts = Object.fromEntries((d.protocolCounts || []).map(c => [c.name, c.count]));
+                const html = Object.keys(PROTOCOL_COLORS).map(name => {
+                    const selected = PROTOCOL && PROTOCOL.toLowerCase() === name.toLowerCase();
+                    const cls = selected ? 'btn-trassh-active' : 'btn-outline-secondary';
+                    const href = filterUrl(selected ? null : name);
+                    return `<a href="${href}" class="btn btn-sm ${cls}">${name.toUpperCase()} <span class="fw-bold">${counts[name] || 0}</span></a>`;
+                }).join('');
+                $id('protocolCounts').innerHTML = html;
+            }
+
+            // ---------- attempts table ----------
+            function renderAttempts(d) {
+                const body = $id('attemptsBody');
+                if (!d.attempts.length) {
+                    body.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">No login attempts captured yet.</td></tr>';
+                } else {
+                    body.innerHTML = d.attempts.map(a => {
+                        const badge = PROTOCOL_BADGE[a.protocol] || 'light';
+                        const loc = esc(locationText(a));
+                        const url = locationMapUrl(a);
+                        const locHtml = url
+                            ? `<a href="${url}" target="_blank" rel="noopener" title="${formatCoord(a.latitude)}, ${formatCoord(a.longitude)}">${loc}</a>`
+                            : loc;
+                        return `<tr><td class="ps-3">${esc(a.time)}</td>` +
+                            `<td><span class="badge text-bg-${badge}">${esc(a.protocol).toUpperCase()}</span></td>` +
+                            `<td>${esc(a.ip)}</td><td>${locHtml}</td>` +
+                            `<td><code>${esc(a.username)}</code></td><td><code>${esc(a.password)}</code></td></tr>`;
+                    }).join('');
+                }
+
+                // pagination
+                const footer = $id('paginationFooter');
+                const total = d.totalAttempts, page = d.page, totalPages = d.totalPages;
+                footer.hidden = total === 0;
+                if (!total) return;
+                const from = (page - 1) * PAGE_SIZE + 1;
+                const to = Math.min(page * PAGE_SIZE, total);
+                $id('paginationInfo').textContent = `Showing ${from}–${to} of ${total.toLocaleString()}`;
+                const list = $id('paginationList');
+                if (totalPages <= 1) { list.innerHTML = ''; return; }
+
+                let windowStart = Math.max(1, page - 3);
+                let windowEnd = Math.min(totalPages, windowStart + 6);
+                windowStart = Math.max(1, windowEnd - 6);
+                const link = (label, p, cls = '', disabled = false) =>
+                    `<li class="page-item ${disabled ? 'disabled' : ''} ${cls}">` +
+                    `<a class="page-link" href="${filterUrl(PROTOCOL, p)}">${label}</a></li>`;
+                let html = link('&laquo;', 1, '', page <= 1) + link('&lsaquo;', page - 1, '', page <= 1);
+                if (windowStart > 1) html += '<li class="page-item disabled"><span class="page-link">…</span></li>';
+                for (let p = windowStart; p <= windowEnd; p++) {
+                    html += `<li class="page-item ${p === page ? 'active' : ''}"><a class="page-link" href="${filterUrl(PROTOCOL, p)}">${p}</a></li>`;
+                }
+                if (windowEnd < totalPages) html += '<li class="page-item disabled"><span class="page-link">…</span></li>';
+                html += link('&rsaquo;', page + 1, '', page >= totalPages) + link('&raquo;', totalPages, '', page >= totalPages);
+                list.innerHTML = html;
+            }
+
+            // ---------- render everything ----------
+            function render(d) {
+                renderStats(d);
+                renderTimeline(d);
+                map.render(d);
+                renderTopLists(d);
+                renderProtocolCounts(d);
+                renderAttempts(d);
+            }
+
+            // ---------- live updates over WebSocket ----------
+            const indicator = $id('liveIndicator');
+            function setLive(on, text) {
+                indicator.classList.toggle('live', on);
+                indicator.querySelector('.live-label').textContent = text;
+            }
+
+            let ws = null;
+            let reconnectDelay = 1000;
+            function connect() {
+                const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+                ws = new WebSocket(`${proto}//${location.host}/dashboard/live`);
+                ws.onopen = () => {
+                    reconnectDelay = 1000;
+                    setLive(true, 'live');
+                    ws.send(JSON.stringify({ range: RANGE, protocol: PROTOCOL, page: @(Math.Max(1, Model.Page)) }));
+                };
+                ws.onmessage = (evt) => {
+                    try { render(JSON.parse(evt.data)); } catch { /* ignore malformed frame */ }
+                };
+                ws.onclose = () => {
+                    setLive(false, 'reconnecting…');
+                    setTimeout(connect, reconnectDelay);
+                    reconnectDelay = Math.min(reconnectDelay * 2, 30000);
+                };
+                ws.onerror = () => ws.close();
+            }
+
+            render(JSON.parse($id('dashboard-data').textContent));
+            connect();
         })();
     </script>
-}
-
-@{
-    void RenderTop(string title, List<DashboardController.CountItem> items)
-    {
-        <div class="col-lg-3">
-            <div class="card h-100">
-                <div class="card-header">@title</div>
-                <div class="card-body p-0">
-                    <table class="table table-sm mb-0 align-middle">
-                        <tbody>
-                            @if (items.Any())
-                            {
-                                @foreach (var item in items)
-                                {
-                                    <tr>
-                                        <td class="ps-3 text-truncate" style="max-width:0"><code>@item.Name</code></td>
-                                        <td class="text-end pe-3">@item.Count</td>
-                                    </tr>
-                                }
-                            }
-                            else
-                            {
-                                <tr><td class="text-center text-muted py-3">No data yet.</td></tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    }
 }
