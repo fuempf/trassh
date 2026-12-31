@@ -11,9 +11,9 @@
     var countryCounts = (List<DashboardController.CountItem>)ViewBag.CountryCounts;
     var countryJson = System.Text.Json.JsonSerializer.Serialize(countryCounts.ToDictionary(c => c.Name, c => c.Count));
     var protocolCounts = (List<DashboardController.CountItem>)ViewBag.ProtocolCounts;
-    var timeline = (List<DashboardController.TimelinePoint>)ViewBag.Timeline;
-    var timelineLabels = System.Text.Json.JsonSerializer.Serialize(timeline.Select(p => p.Label));
-    var timelineValues = System.Text.Json.JsonSerializer.Serialize(timeline.Select(p => p.Count));
+    var protocolTimelines = (List<DashboardController.ProtocolTimeline>)ViewBag.ProtocolTimelines;
+    var timelineSeriesJson = System.Text.Json.JsonSerializer.Serialize(
+        protocolTimelines.Select(t => new { protocol = t.Protocol, points = t.Points.Select(p => new { label = p.Label, count = p.Count }) }));
     var range = (TimeRange)ViewBag.Range;
     var protocol = (Protocol?)ViewBag.Protocol;
 }
@@ -79,11 +79,13 @@
 </div>
 
 <div class="row g-3 mb-4">
-    <div class="col-lg-12">
+    <div class="col-12">
         <div class="card">
             <div class="card-header">@ViewBag.TimelineTitle</div>
             <div class="card-body">
-                <canvas id="timelineChart" height="80"></canvas>
+                <div style="height: 260px">
+                    <canvas id="timelineChart"></canvas>
+                </div>
             </div>
         </div>
     </div>
@@ -281,29 +283,41 @@
     <script src="/lib/chart.umd.js"></script>
     <script src="/js/country-codes.js"></script>
     <script>
+        // One chart with one line per protocol.
+        const series = @Html.Raw(timelineSeriesJson);
         const ctx = document.getElementById('timelineChart');
-        const tlLabels = @Html.Raw(timelineLabels);
-        const tlValues = @Html.Raw(timelineValues);
+        const PROTOCOL_COLORS = {
+            Ssh: '#0dcaf0',
+            Http: '#ffc107',
+            Ftp: '#0d6efd',
+            Telnet: '#adb5bd',
+            Pop3: '#dc3545',
+            Smtp: '#198754',
+            Imap: '#6f42c1'
+        };
+
+        // All protocols share the same bucket labels; take them from the first series.
+        const labels = series.length ? series[0].points.map(p => p.label) : [];
+        const datasets = series.map(s => ({
+            label: s.protocol.toUpperCase(),
+            data: s.points.map(p => p.count),
+            borderColor: PROTOCOL_COLORS[s.protocol] || '#20c997',
+            backgroundColor: (PROTOCOL_COLORS[s.protocol] || '#20c997') + '33',
+            fill: false,
+            tension: 0.25,
+            // With few buckets there is no visible line segment,
+            // so draw the points instead (e.g. "All time" with one day).
+            pointRadius: labels.length <= 31 ? 3 : 0,
+            pointHoverRadius: 5,
+            pointBackgroundColor: PROTOCOL_COLORS[s.protocol] || '#20c997'
+        }));
+
         new Chart(ctx, {
             type: 'line',
-            data: {
-                labels: tlLabels,
-                datasets: [{
-                    label: 'Attempts',
-                    data: tlValues,
-                    borderColor: '#20c997',
-                    backgroundColor: 'rgba(32, 201, 151, 0.2)',
-                    fill: true,
-                    tension: 0.25,
-                    // With few buckets there is no visible line segment,
-                    // so draw the points instead (e.g. "All time" with one day).
-                    pointRadius: tlLabels.length <= 31 ? 4 : 0,
-                    pointHoverRadius: 5,
-                    pointBackgroundColor: '#20c997'
-                }]
-            },
+            data: { labels, datasets },
             options: {
                 responsive: true,
+                maintainAspectRatio: false,
                 // Show the tooltip for the nearest bucket when hovering anywhere
                 // on the chart, not only exactly on a point or the line.
                 interaction: { mode: 'index', intersect: false },
@@ -318,7 +332,12 @@
                         grid: { color: 'rgba(173, 181, 189, 0.1)' }
                     }
                 },
-                plugins: { legend: { display: false } }
+                plugins: {
+                    legend: {
+                        display: true,
+                        labels: { color: '#dee2e6', usePointStyle: true, boxWidth: 8 }
+                    }
+                }
             }
         });
 

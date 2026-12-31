@@ -148,8 +148,8 @@ public class DashboardController : Controller
             .Select(g => new CountItem(g.Key, g.Count()))
             .ToListAsync();
 
-        // Timeline: bucket size adapts to the selected range.
-        var raw = await Filter().Select(a => a.Timestamp).ToListAsync();
+        // Timeline: bucket size adapts to the selected range. One series per protocol.
+        var raw = await Filter().Select(a => new { a.Timestamp, a.Protocol }).ToListAsync();
 
         DateTime start;
         TimeSpan bucketSize;
@@ -174,7 +174,7 @@ public class DashboardController : Controller
             case TimeRange.All:
                 bucketSize = TimeSpan.FromDays(1);
                 labelFormat = "yyyy-MM-dd";
-                var oldest = raw.Count > 0 ? raw.Min().Date : DateTime.UtcNow.Date.AddDays(-6);
+                var oldest = raw.Count > 0 ? raw.Min(a => a.Timestamp).Date : DateTime.UtcNow.Date.AddDays(-6);
                 // daily buckets, but never more than needed; cap at 10 years
                 start = oldest < DateTime.UtcNow.Date.AddYears(-10)
                     ? DateTime.UtcNow.Date.AddYears(-10)
@@ -188,28 +188,41 @@ public class DashboardController : Controller
         }
 
         var end = DateTime.UtcNow;
-        var buckets = new Dictionary<DateTime, int>();
+        var bucketKeys = new List<DateTime>();
         for (var t = start; t <= end; t += bucketSize)
         {
-            buckets[t] = 0;
+            bucketKeys.Add(t);
         }
-        foreach (var ts in raw)
+        var bucketSet = bucketKeys.ToHashSet();
+
+        // Bucket counts per protocol; protocols without attempts in the window are omitted.
+        var perProtocol = new Dictionary<Protocol, Dictionary<DateTime, int>>();
+        foreach (var item in raw)
         {
-            var bucket = FloorTo(ts, bucketSize);
-            if (buckets.ContainsKey(bucket)) buckets[bucket]++;
+            var bucket = FloorTo(item.Timestamp, bucketSize);
+            if (!bucketSet.Contains(bucket)) continue;
+            if (!perProtocol.TryGetValue(item.Protocol, out var protoBuckets))
+            {
+                protoBuckets = [];
+                perProtocol[item.Protocol] = protoBuckets;
+            }
+            protoBuckets[bucket] = protoBuckets.GetValueOrDefault(bucket) + 1;
         }
 
-        ViewBag.Timeline = buckets
-            .Select(kvp => new TimelinePoint(kvp.Key.ToString(labelFormat), kvp.Value))
+        ViewBag.ProtocolTimelines = perProtocol
+            .OrderBy(kvp => kvp.Key)
+            .Select(kvp => new ProtocolTimeline(
+                kvp.Key.ToString(),
+                [.. bucketKeys.Select(k => new TimelinePoint(k.ToString(labelFormat), kvp.Value.GetValueOrDefault(k)))]))
             .ToList();
 
         ViewBag.TimelineTitle = range switch
         {
-            TimeRange.Hour => "Attempts per minute (last hour, UTC)",
-            TimeRange.Day => "Attempts per hour (last 24 h, UTC)",
-            TimeRange.Month => "Attempts per day (last 30 days, UTC)",
-            TimeRange.All => "Attempts per day (all time, UTC)",
-            _ => "Attempts per hour (last 7 days, UTC)",
+            TimeRange.Hour => "Attempts per minute by protocol (last hour, UTC)",
+            TimeRange.Day => "Attempts per hour by protocol (last 24 h, UTC)",
+            TimeRange.Month => "Attempts per day by protocol (last 30 days, UTC)",
+            TimeRange.All => "Attempts per day by protocol (all time, UTC)",
+            _ => "Attempts per hour by protocol (last 7 days, UTC)",
         };
 
         return View(attempts);
@@ -223,4 +236,5 @@ public class DashboardController : Controller
 
     public record CountItem(string Name, int Count);
     public record TimelinePoint(string Label, int Count);
+    public record ProtocolTimeline(string Protocol, List<TimelinePoint> Points);
 }
