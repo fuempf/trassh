@@ -166,3 +166,40 @@ code {
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
   text-align: start;
 }
+
+/* --- Attempts-by-country world map (choropleth) --- */
+.world-map {
+  width: 100%;
+}
+
+.world-map-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.world-map-svg path {
+  stroke: #0f172a;
+  stroke-width: 0.4;
+  vector-effect: non-scaling-stroke;
+}
+
+.world-map-svg .world-map-hit {
+  cursor: help;
+  transition: filter 0.1s ease;
+}
+
+.world-map-svg .world-map-hit:hover {
+  filter: brightness(1.35);
+}
+
+.world-map-idle {
+  fill-opacity: 0.55;
+}
+
+.world-map-legend-bar {
+  flex: 0 0 160px;
+  height: 10px;
+  border-radius: 5px;
+  background: linear-gradient(to right, hsl(225 85% 55%), hsl(112 85% 50%), hsl(0 85% 45%));
+}

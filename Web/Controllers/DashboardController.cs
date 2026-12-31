@@ -141,6 +141,13 @@ public class DashboardController : Controller
             .Select(g => new CountItem(g.Key, g.Count()))
             .ToListAsync();
 
+        // Full country counts (not just the top 10) drive the choropleth map.
+        ViewBag.CountryCounts = await Filter()
+            .Where(a => a.Country != null)
+            .GroupBy(a => a.Country!)
+            .Select(g => new CountItem(g.Key, g.Count()))
+            .ToListAsync();
+
         // Timeline: bucket size adapts to the selected range.
         var raw = await Filter().Select(a => a.Timestamp).ToListAsync();
 

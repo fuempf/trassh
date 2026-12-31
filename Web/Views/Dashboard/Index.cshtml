@@ -8,6 +8,8 @@
     var topPasswords = (List<DashboardController.CountItem>)ViewBag.TopPasswords;
     var topIps = (List<DashboardController.CountItem>)ViewBag.TopIps;
     var topCountries = (List<DashboardController.CountItem>)ViewBag.TopCountries;
+    var countryCounts = (List<DashboardController.CountItem>)ViewBag.CountryCounts;
+    var countryJson = System.Text.Json.JsonSerializer.Serialize(countryCounts.ToDictionary(c => c.Name, c => c.Count));
     var protocolCounts = (List<DashboardController.CountItem>)ViewBag.ProtocolCounts;
     var timeline = (List<DashboardController.TimelinePoint>)ViewBag.Timeline;
     var timelineLabels = System.Text.Json.JsonSerializer.Serialize(timeline.Select(p => p.Label));
@@ -82,6 +84,22 @@
             <div class="card-header">@ViewBag.TimelineTitle</div>
             <div class="card-body">
                 <canvas id="timelineChart" height="80"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-lg-12">
+        <div class="card">
+            <div class="card-header">Attempts by country</div>
+            <div class="card-body">
+                <div id="worldMap" class="world-map" aria-label="World map colored by login attempt counts"></div>
+                <div class="world-map-legend d-flex align-items-center gap-2 mt-2">
+                    <span class="small text-muted">fewer</span>
+                    <div class="world-map-legend-bar"></div>
+                    <span class="small text-muted">more (<span id="worldMapMax"></span> max)</span>
+                </div>
             </div>
         </div>
     </div>
@@ -259,6 +277,7 @@
 
 @section Scripts {
     <script src="/lib/chart.umd.js"></script>
+    <script src="/js/country-codes.js"></script>
     <script>
         const ctx = document.getElementById('timelineChart');
         const tlLabels = @Html.Raw(timelineLabels);
@@ -300,6 +319,59 @@
                 plugins: { legend: { display: false } }
             }
         });
+
+        // --- World map (choropleth): blue = no attempts, red = most attempts ---
+        (function () {
+            const container = document.getElementById('worldMap');
+            if (!container) return;
+
+            // Country name -> attempt count, mapped to the lowercase ISO ids of world.svg.
+            const counts = @Html.Raw(countryJson);
+
+            let max = 0;
+            const byId = {};
+            for (const [name, count] of Object.entries(counts)) {
+                const id = window.COUNTRY_CODES[name];
+                if (!id) continue;
+                byId[id] = (byId[id] || 0) + count;
+                if (byId[id] > max) max = byId[id];
+            }
+            document.getElementById('worldMapMax').textContent = max.toLocaleString();
+
+            // Hue 225 (blue) -> 0 (red), sqrt scale so small counts stay visible.
+            function colorFor(count) {
+                const t = max === 0 ? 0 : Math.sqrt(count / max);
+                const hue = 225 * (1 - t);
+                const light = 55 - 10 * t;
+                return `hsl(${hue} 85% ${light}%)`;
+            }
+
+            fetch('/img/world.svg')
+                .then(r => r.text())
+                .then(text => {
+                    const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+                    const svg = doc.documentElement;
+                    svg.removeAttribute('width');
+                    svg.removeAttribute('height');
+                    svg.classList.add('world-map-svg');
+
+                    for (const path of svg.querySelectorAll('path[id]')) {
+                        const id = path.id;
+                        const count = byId[id];
+                        path.setAttribute('fill', colorFor(count || 0));
+                        path.setAttribute('class', count ? 'world-map-hit' : 'world-map-idle');
+                        if (count) {
+                            const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+                            title.textContent = `${path.getAttribute('aria-label') || id}: ${count.toLocaleString()} attempt(s)`;
+                            path.appendChild(title);
+                        }
+                    }
+                    container.appendChild(svg);
+                })
+                .catch(() => {
+                    container.innerHTML = '<div class="text-muted small">World map unavailable.</div>';
+                });
+        })();
     </script>
 }
 

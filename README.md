@@ -23,7 +23,7 @@ It listens on several common authentication ports, captures every login attempt
 
 | Project | Description |
 |---------|-------------|
-| `Web`   | ASP.NET Core MVC dashboard (AdminLTE-style dark theme): live status, timeline, top usernames/passwords/IPs, per-protocol filtering, paging |
+| `Web`   | ASP.NET Core MVC dashboard (AdminLTE-style dark theme): live status, timeline, attempts-by-country world map, top usernames/passwords/IPs, per-protocol filtering, paging |
 | `Honeypots` | Class library with all honeypot services (`BackgroundService`s), the shared TCP listener base, attempt logging and status tracking |
 | `GeoLocation` | Class library for async IP geolocation: in-memory IP2Location DB5 CSV database (loaded at startup) and the background lookup worker |
 | `DB`    | Entity Framework Core data layer (`LoginAttempt` entity, PostgreSQL via Npgsql, migrations) |
@@ -139,6 +139,8 @@ external calls.
 - The dashboard links each location to an OpenStreetMap view of the stored coordinates.
 - IP2Location LITE data is available under
   [CC-BY-4.0](https://lite.ip2location.com/license-agreement); attribution required.
+- The dashboard world map (`wwwroot/img/world.svg`) is the
+  [@svg-maps/world](https://github.com/vincentclaes/svg-maps) SVG, also CC-BY-4.0.
 
 ## Notes & limitations
 
