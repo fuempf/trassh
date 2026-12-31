@@ -38,6 +38,15 @@ public class GeoLookupService : BackgroundService
 
         try
         {
+            await BackfillUnresolvedAsync(stoppingToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Geo backfill of unresolved attempts failed; they stay unresolved");
+        }
+
+        try
+        {
             await foreach (var item in _queue.Reader.ReadAllAsync(stoppingToken))
             {
                 try
@@ -58,40 +67,11 @@ public class GeoLookupService : BackgroundService
 
     private async Task ResolveAsync(GeoLookupQueue.Item item, CancellationToken cancellationToken)
     {
-        string? country;
-        string? city;
-        double? latitude = null;
-        double? longitude = null;
-
-        if (IsLocal(item.Ip))
+        if (!TryResolve(item.Ip, out var country, out var city, out var latitude, out var longitude))
         {
-            country = "Local";
-            city = null;
+            // No database available; leave the attempt unresolved.
+            return;
         }
-        else
-        {
-            var database = _dbProvider.Database;
-            if (database == null)
-            {
-                // No database available; leave the attempt unresolved.
-                return;
-            }
-
-            if (!database.TryLookup(item.Ip, out var entry) || !entry.IsKnown)
-            {
-                country = "Unknown";
-                city = null;
-            }
-            else
-            {
-                country = entry.Country;
-                city = entry.City;
-                latitude = entry.Latitude;
-                longitude = entry.Longitude;
-            }
-        }
-
-        if (country == null && city == null && latitude == null) return;
 
         using var scope = _scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TrasshContext>();
@@ -103,6 +83,98 @@ public class GeoLookupService : BackgroundService
                 .SetProperty(a => a.Latitude, latitude)
                 .SetProperty(a => a.Longitude, longitude),
                 cancellationToken);
+    }
+
+    /// <summary>
+    /// Resolves all attempts that were captured before a database was available (or
+    /// before geolocation existed). Runs once after startup; one bulk update per distinct
+    /// result keeps the round trips low even for large backlogs.
+    /// </summary>
+    private async Task BackfillUnresolvedAsync(CancellationToken cancellationToken)
+    {
+        if (_dbProvider.Database == null) return;
+
+        using var scope = _scopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TrasshContext>();
+
+        var ips = await db.LoginAttempts
+            .Where(a => a.Country == null)
+            .Select(a => a.IPAddress)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        if (ips.Count == 0) return;
+
+        // Group the IPs by their resolution result so each distinct location becomes a
+        // single UPDATE ... WHERE "IPAddress" IN (...).
+        var byResult = new Dictionary<(string?, string?, double?, double?), List<IPAddress>>();
+        foreach (var ip in ips)
+        {
+            if (!TryResolve(ip, out var country, out var city, out var lat, out var lon)) continue;
+            if (!byResult.TryGetValue((country, city, lat, lon), out var list))
+            {
+                byResult[(country, city, lat, lon)] = list = [];
+            }
+            list.Add(ip);
+        }
+
+        var updated = 0;
+        foreach (var ((country, city, lat, lon), addresses) in byResult)
+        {
+            updated += await db.LoginAttempts
+                .Where(a => a.Country == null && addresses.Contains(a.IPAddress))
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(a => a.Country, country)
+                    .SetProperty(a => a.City, city)
+                    .SetProperty(a => a.Latitude, lat)
+                    .SetProperty(a => a.Longitude, lon),
+                    cancellationToken);
+        }
+
+        _logger.LogInformation("Geo backfill resolved {Count} previously unresolved attempts", updated);
+    }
+
+    /// <summary>
+    /// Resolves one address. Returns false only when no database is loaded and the
+    /// attempt should stay unresolved; otherwise every address gets a result
+    /// ("Local", "Unknown", or the located values).
+    /// </summary>
+    private bool TryResolve(
+        IPAddress ip,
+        out string? country,
+        out string? city,
+        out double? latitude,
+        out double? longitude)
+    {
+        latitude = null;
+        longitude = null;
+
+        if (IsLocal(ip))
+        {
+            country = "Local";
+            city = null;
+            return true;
+        }
+
+        var database = _dbProvider.Database;
+        if (database == null)
+        {
+            country = null;
+            city = null;
+            return false;
+        }
+
+        if (!database.TryLookup(ip, out var entry) || !entry.IsKnown)
+        {
+            country = "Unknown";
+            city = null;
+            return true;
+        }
+
+        country = entry.Country;
+        city = entry.City;
+        latitude = entry.Latitude;
+        longitude = entry.Longitude;
+        return true;
     }
 
     private static bool IsLocal(IPAddress ip)
