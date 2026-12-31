@@ -17,7 +17,7 @@ partial class TrasshContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229151123_LoginAttempt Geo Location added";
+    public override string LastMigrationId => "20261231130256_LoginAttempt Coordinates added";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -43,6 +43,12 @@ partial class TrasshContextModelSnapshot : ModelSnapshot
                 b.Property<IPAddress>("IPAddress")
                     .IsRequired()
                     .HasColumnType("inet");
+
+                b.Property<double?>("Latitude")
+                    .HasColumnType("double precision");
+
+                b.Property<double?>("Longitude")
+                    .HasColumnType("double precision");
 
                 b.Property<string>("Password")
                     .IsRequired()

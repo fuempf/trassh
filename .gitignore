@@ -10,3 +10,7 @@ node_modules/
 
 # SSH honeypot host key (private key material)
 Web/App_Data/
+
+# IP2Location database exports (large, provided manually)
+IP2LOCATION-LITE-DB5.CSV
+IP2LOCATION-LITE-DB5.CSV.gz

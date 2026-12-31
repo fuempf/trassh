@@ -25,13 +25,14 @@ It listens on several common authentication ports, captures every login attempt
 |---------|-------------|
 | `Web`   | ASP.NET Core MVC dashboard (AdminLTE-style dark theme): live status, timeline, top usernames/passwords/IPs, per-protocol filtering, paging |
 | `Honeypots` | Class library with all honeypot services (`BackgroundService`s), the shared TCP listener base, attempt logging and status tracking |
-| `GeoLocation` | Class library for async IP geolocation: MaxMind database provider (auto-download + hot-swap) and the background lookup worker |
+| `GeoLocation` | Class library for async IP geolocation: in-memory IP2Location DB5 CSV database (loaded at startup) and the background lookup worker |
 | `DB`    | Entity Framework Core data layer (`LoginAttempt` entity, PostgreSQL via Npgsql, migrations) |
 
 ## Requirements
 
 - .NET SDK 11
 - PostgreSQL (tested with PG 10)
+- IP2Location LITE DB5 CSV export for IP geolocation (see *IP geolocation*)
 - Optional: `node` + `gulp` for frontend asset pipeline (`Web/gulpfile.js`)
 
 ## Getting started
@@ -78,9 +79,9 @@ docker compose up -d --build
 ```
 
 Dashboard: <http://localhost:5004>. The compose file maps all honeypot ports and keeps
-the database and `App_Data` (SSH host key, GeoLite2 database) in named volumes.
+the database and `App_Data` (SSH host key) in named volumes.
 Change the PostgreSQL password in the file before exposing it to a network. Settings can
-be overridden via environment variables, e.g. `GeoIp__LicenseKey` or
+be overridden via environment variables, e.g. `GeoIp__DatabasePath` or
 `Honeypots__Telnet__Enabled=false`.
 
 ## Configuration
@@ -112,29 +113,32 @@ The SSH host key is generated on first run and stored in `Web/App_Data/` (git-ig
 
 ## IP geolocation
 
-Each captured attempt is enriched with **country and city** in the background
-(the credential capture itself never waits for the lookup). Resolution uses the
-offline [MaxMind GeoLite2 City](https://dev.maxmind.com/geoip/geolite2-free-geolocation-data)
-database — no runtime external calls.
+Each captured attempt is enriched with **country, city and latitude/longitude** in the
+background (the credential capture itself never waits for the lookup). Resolution uses the
+offline [IP2Location LITE DB5](https://lite.ip2location.com/) CSV export — no runtime
+external calls.
 
 ```jsonc
 "GeoIp": {
   "Enabled": true,
-  "LicenseKey": "",            // or set env var MAXMIND_LICENSE_KEY
-  "DatabasePath": "App_Data/GeoLite2-City.mmdb",
-  "RefreshDays": 7             // re-download when the file is older than this
+  "DatabasePath": "App_Data/IP2LOCATION-LITE-DB5.CSV"   // relative paths resolve against the app directory
 }
 ```
 
-- **Setup:** put your (free) MaxMind license key in `GeoIp:LicenseKey` or the
-  `MAXMIND_LICENSE_KEY` environment variable. On startup Trassh downloads the
-  database to `Web/App_Data/GeoLite2-City.mmdb` automatically and refreshes it
-  when older than `RefreshDays`.
-- **Manual swap:** just drop any MaxMind-format `.mmdb` (GeoLite2, GeoIP2, or a
-  compatible DB-IP/IPinfo file) at `DatabasePath`. The service detects the changed
-  file and hot-reloads it — no restart needed.
+- **Setup:** download the *IP2Location LITE DB5* CSV export (`IP2LOCATION-LITE-DB5.CSV`)
+  from <https://lite.ip2location.com/> (free, requires an account) and place it at
+  `Web/App_Data/IP2LOCATION-LITE-DB5.CSV`. A `.csv.gz` file is also accepted.
+- **Loaded at startup:** the ~2.9M ranges are parsed into memory once (~3 s, ~150 MB RSS);
+  lookups are a binary search taking about a microsecond. **Replacing the file requires a
+  restart** — there is no hot-reload and no automatic download.
 - Without a database everything still works; locations show as `—`.
-  Loopback/private IPs are labeled `Local`.
+  Loopback/private IPs are labeled `Local`, IPv6 addresses cannot be resolved by the
+  IPv4-only DB5 export and show as `Unknown`.
+- On Docker the CSV is mounted read-only from `./data` on the host into `/app/data`
+  (see `docker-compose.yml`); put the file there and restart the container to update it.
+- The dashboard links each location to an OpenStreetMap view of the stored coordinates.
+- IP2Location LITE data is available under
+  [CC-BY-4.0](https://lite.ip2location.com/license-agreement); attribution required.
 
 ## Notes & limitations
 

@@ -15,6 +15,8 @@ builder.Services.AddDbContext<TrasshContext>(options =>
 builder.Services.AddControllersWithViews();
 builder.Services.AddSingleton<HoneypotStatus>();
 builder.Services.AddSingleton<GeoLookupQueue>();
+// The IP2Location CSV is parsed into memory once at startup (see GeoLookupService);
+// replacing the file requires a restart.
 builder.Services.AddSingleton<GeoIpDbProvider>();
 builder.Services.AddSingleton<AttemptLogger>();
 builder.Services.AddHostedService<GeoLookupService>();

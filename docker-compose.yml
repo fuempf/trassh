@@ -6,8 +6,11 @@
 #
 # Optional environment overrides for the trassh service:
 #   ConnectionStrings__DefaultConnection  (already set below)
-#   GeoIp__LicenseKey                     (enables GeoLite2 auto-download)
 #   Honeypots__<Protocol>__Enabled / __Port
+#
+# Geolocation needs the IP2Location LITE DB5 CSV export in ./data:
+#   mkdir -p data && cp /path/to/IP2LOCATION-LITE-DB5.CSV data/
+#   (restart the container after replacing the file)
 
 services:
   db:
@@ -39,9 +42,10 @@ services:
       - "1143:1143"   # IMAP
     environment:
       ConnectionStrings__DefaultConnection: "Server=db;Port=5432;Database=trassh;Username=trassh;Password=change-me-please"
-      # GeoIp__LicenseKey: "your-maxmind-license-key"
+      GeoIp__DatabasePath: /app/data/IP2LOCATION-LITE-DB5.CSV
     volumes:
-      - appdata:/app/App_Data   # SSH host key + GeoLite2 database survive restarts
+      - appdata:/app/App_Data   # SSH host key survives restarts
+      - ./data:/app/data:ro     # IP2Location CSV, provided by the host
     depends_on:
       db:
         condition: service_healthy

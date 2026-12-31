@@ -1,25 +1,22 @@
-using System.Collections.Concurrent;
 using System.Net;
+using System.Net.Sockets;
 using DB;
 using Microsoft.EntityFrameworkCore;
 
 namespace GeoLocation;
 
 /// <summary>
-/// Resolves source IPs of captured login attempts to country/city without ever
-/// blocking the honeypot hot path. Lookups run against the offline MaxMind
-/// database; private/loopback addresses are labeled "Local".
+/// Resolves source IPs of captured login attempts to country, city and coordinates
+/// without ever blocking the honeypot hot path. The database is parsed into memory once
+/// at startup, so lookups are a local binary search with no external calls.
+/// Private/loopback addresses are labeled "Local".
 /// </summary>
 public class GeoLookupService : BackgroundService
 {
-    /// <summary>Hard safety limit per attempt; real lookups take microseconds.</summary>
-    private static readonly TimeSpan AttemptTimeout = TimeSpan.FromSeconds(10);
-
     private readonly GeoLookupQueue _queue;
     private readonly GeoIpDbProvider _dbProvider;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<GeoLookupService> _logger;
-    private readonly ConcurrentDictionary<IPAddress, (string? Country, string? City)> _cache = new();
 
     public GeoLookupService(
         GeoLookupQueue queue,
@@ -35,20 +32,17 @@ public class GeoLookupService : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        // Parsing ~3M rows takes a few seconds; keep it off the request path. The lookup
+        // queue buffers in the meantime, so nothing captured during startup is lost.
+        await Task.Run(() => _dbProvider.Load(stoppingToken), stoppingToken);
+
         try
         {
             await foreach (var item in _queue.Reader.ReadAllAsync(stoppingToken))
             {
                 try
                 {
-                    using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-                    timeout.CancelAfter(AttemptTimeout);
-                    await ResolveAsync(item, timeout.Token);
-                }
-                catch (OperationCanceledException) when (!stoppingToken.IsCancellationRequested)
-                {
-                    _logger.LogWarning(
-                        "Geo lookup for attempt {AttemptId} exceeded {Timeout}", item.AttemptId, AttemptTimeout);
+                    await ResolveAsync(item, stoppingToken);
                 }
                 catch (Exception ex)
                 {
@@ -66,49 +60,38 @@ public class GeoLookupService : BackgroundService
     {
         string? country;
         string? city;
+        double? latitude = null;
+        double? longitude = null;
 
         if (IsLocal(item.Ip))
         {
             country = "Local";
             city = null;
         }
-        else if (_cache.TryGetValue(item.Ip, out var cached))
-        {
-            country = cached.Country;
-            city = cached.City;
-        }
         else
         {
-            var reader = await _dbProvider.GetReaderAsync(cancellationToken);
-            if (reader == null)
+            var database = _dbProvider.Database;
+            if (database == null)
             {
-                // No database available yet; leave the attempt unresolved.
+                // No database available; leave the attempt unresolved.
                 return;
             }
 
-            try
-            {
-                if (reader.TryCity(item.Ip, out var response) && response != null)
-                {
-                    country = string.IsNullOrWhiteSpace(response.Country.Name) ? null : response.Country.Name;
-                    city = string.IsNullOrWhiteSpace(response.City.Name) ? null : response.City.Name;
-                }
-                else
-                {
-                    country = "Unknown";
-                    city = null;
-                }
-            }
-            catch (Exception ex) when (ex is MaxMind.GeoIP2.Exceptions.GeoIP2Exception)
+            if (!database.TryLookup(item.Ip, out var entry) || !entry.IsKnown)
             {
                 country = "Unknown";
                 city = null;
             }
-
-            _cache[item.Ip] = (country, city);
+            else
+            {
+                country = entry.Country;
+                city = entry.City;
+                latitude = entry.Latitude;
+                longitude = entry.Longitude;
+            }
         }
 
-        if (country == null && city == null) return;
+        if (country == null && city == null && latitude == null) return;
 
         using var scope = _scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TrasshContext>();
@@ -116,13 +99,15 @@ public class GeoLookupService : BackgroundService
             .Where(a => a.ID == item.AttemptId)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(a => a.Country, country)
-                .SetProperty(a => a.City, city),
+                .SetProperty(a => a.City, city)
+                .SetProperty(a => a.Latitude, latitude)
+                .SetProperty(a => a.Longitude, longitude),
                 cancellationToken);
     }
 
     private static bool IsLocal(IPAddress ip)
         => IPAddress.IsLoopback(ip)
-            || ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && IsPrivateV4(ip)
+            || ip.AddressFamily == AddressFamily.InterNetwork && IsPrivateV4(ip)
             || ip.IsIPv6LinkLocal || ip.IsIPv6SiteLocal;
 
     private static bool IsPrivateV4(IPAddress ip)

@@ -24,9 +24,10 @@ EXPOSE 5004 2222 8080 2121 2323 1110 1025 1143
 ENV Urls=http://+:5004 \
     ASPNETCORE_ENVIRONMENT=Production
 
-# Non-root user; App_Data holds the SSH host key and GeoLite2 database
+# Non-root user; App_Data holds the SSH host key, /app/data the IP2Location CSV
+# (mounted read-only from the host, see docker-compose.yml)
 RUN useradd --create-home --shell /usr/sbin/nologin trassh \
-    && mkdir -p /app/App_Data \
+    && mkdir -p /app/App_Data /app/data \
     && chown -R trassh:trassh /app
 USER trassh
 

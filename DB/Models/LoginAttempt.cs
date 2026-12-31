@@ -21,4 +21,10 @@ public class LoginAttempt
 
     /// <summary>Resolved city name, filled asynchronously. Null = unresolved/unknown.</summary>
     public String? City { get; set; }
+
+    /// <summary>Latitude of the resolved location, filled asynchronously. Null = unresolved/no coordinate.</summary>
+    public Double? Latitude { get; set; }
+
+    /// <summary>Longitude of the resolved location, filled asynchronously. Null = unresolved/no coordinate.</summary>
+    public Double? Longitude { get; set; }
 }

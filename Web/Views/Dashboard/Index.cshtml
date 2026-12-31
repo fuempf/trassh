@@ -1,6 +1,7 @@
 @model IEnumerable<DB.Models.LoginAttempt>
 @using Web.Controllers
 @using DB.Models
+@using System.Globalization
 @{
     ViewData["Title"] = "Login Attempts";
     var topUsernames = (List<DashboardController.CountItem>)ViewBag.TopUsernames;
@@ -140,6 +141,17 @@
         return string.IsNullOrEmpty(a.Country) ? a.City : $"{a.City}, {a.Country}";
     }
 
+    // Coordinates are stored per attempt; the location links to an OpenStreetMap view.
+    static string FormatCoord(double value) => value.ToString("0.000000", CultureInfo.InvariantCulture);
+    string LocationMapUrl(DB.Models.LoginAttempt a)
+        => a.Latitude is { } lat && a.Longitude is { } lon
+            ? $"https://www.openstreetmap.org/?mlat={FormatCoord(lat)}&mlon={FormatCoord(lon)}#map=11/{FormatCoord(lat)}/{FormatCoord(lon)}"
+            : string.Empty;
+    string LocationTooltip(DB.Models.LoginAttempt a)
+        => a.Latitude is { } lat && a.Longitude is { } lon
+            ? $"{FormatCoord(lat)}, {FormatCoord(lon)}"
+            : string.Empty;
+
     string ProtocolBadgeClass(Protocol p) => p switch
     {
         Protocol.Ssh => "badge text-bg-info",
@@ -175,7 +187,19 @@
                             <td class="ps-3">@a.Timestamp.ToString("yyyy-MM-dd HH:mm:ss")</td>
                             <td><span class="@ProtocolBadgeClass(a.Protocol)">@a.Protocol.ToString().ToUpperInvariant()</span></td>
                             <td>@a.IPAddress</td>
-                            <td>@LocationText(a)</td>
+                            <td>
+                                @{
+                                    var mapUrl = LocationMapUrl(a);
+                                }
+                                @if (mapUrl.Length > 0)
+                                {
+                                    <a href="@mapUrl" target="_blank" rel="noopener" title="@LocationTooltip(a)">@LocationText(a)</a>
+                                }
+                                else
+                                {
+                                    @LocationText(a)
+                                }
+                            </td>
                             <td><code>@a.Username</code></td>
                             <td><code>@a.Password</code></td>
                         </tr>
