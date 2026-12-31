@@ -169,7 +169,13 @@ code {
 
 /* --- Attempts-by-country world map (choropleth) --- */
 .world-map {
+  position: relative;
   width: 100%;
+  padding: 0.75rem;
+  border-radius: 0.75rem;
+  background:
+    radial-gradient(120% 140% at 50% 0%, #16233d 0%, #0d1526 60%, #0b1120 100%);
+  box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.12);
 }
 
 .world-map-svg {
@@ -179,27 +185,46 @@ code {
 }
 
 .world-map-svg path {
-  stroke: #0f172a;
-  stroke-width: 0.4;
+  stroke: #0b1120;
+  stroke-width: 0.5;
+  stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
 }
 
 .world-map-svg .world-map-hit {
-  cursor: help;
-  transition: filter 0.1s ease;
+  cursor: pointer;
+  transition: filter 0.12s ease;
 }
 
 .world-map-svg .world-map-hit:hover {
-  filter: brightness(1.35);
+  filter: brightness(1.4) saturate(1.15);
+  stroke: #f8fafc;
+  stroke-width: 1;
 }
 
-.world-map-idle {
-  fill-opacity: 0.55;
+.world-map-tooltip {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 10px));
+  padding: 0.25rem 0.6rem;
+  border-radius: 0.5rem;
+  background: rgba(15, 23, 42, 0.95);
+  box-shadow: 0 0 0 1px rgba(148, 163, 184, 0.25), 0 6px 16px rgba(0, 0, 0, 0.45);
+  color: #f1f5f9;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.world-map-tooltip.visible {
+  opacity: 1;
 }
 
 .world-map-legend-bar {
-  flex: 0 0 160px;
-  height: 10px;
-  border-radius: 5px;
-  background: linear-gradient(to right, hsl(225 85% 55%), hsl(112 85% 50%), hsl(0 85% 45%));
+  flex: 0 0 180px;
+  height: 8px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.2);
 }

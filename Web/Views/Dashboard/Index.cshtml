@@ -94,11 +94,13 @@
         <div class="card">
             <div class="card-header">Attempts by country</div>
             <div class="card-body">
-                <div id="worldMap" class="world-map" aria-label="World map colored by login attempt counts"></div>
+                <div id="worldMap" class="world-map" aria-label="World map colored by login attempt counts">
+                    <div id="worldMapTooltip" class="world-map-tooltip" role="status"></div>
+                </div>
                 <div class="world-map-legend d-flex align-items-center gap-2 mt-2">
-                    <span class="small text-muted">fewer</span>
-                    <div class="world-map-legend-bar"></div>
-                    <span class="small text-muted">more (<span id="worldMapMax"></span> max)</span>
+                    <span class="small text-muted">0</span>
+                    <div id="worldMapLegendBar" class="world-map-legend-bar"></div>
+                    <span class="small text-muted"><span id="worldMapMax"></span> (max)</span>
                 </div>
             </div>
         </div>
@@ -324,6 +326,7 @@
         (function () {
             const container = document.getElementById('worldMap');
             if (!container) return;
+            const tooltip = document.getElementById('worldMapTooltip');
 
             // Country name -> attempt count, mapped to the lowercase ISO ids of world.svg.
             const counts = @Html.Raw(countryJson);
@@ -338,33 +341,59 @@
             }
             document.getElementById('worldMapMax').textContent = max.toLocaleString();
 
-            // Hue 225 (blue) -> 0 (red), sqrt scale so small counts stay visible.
-            function colorFor(count) {
-                const t = max === 0 ? 0 : Math.sqrt(count / max);
-                const hue = 225 * (1 - t);
-                const light = 55 - 10 * t;
-                return `hsl(${hue} 85% ${light}%)`;
+            // Deep blue -> blue -> violet -> pink -> red; sqrt scale so small counts stay visible.
+            const stops = [
+                [0.00, [23, 37, 84]],
+                [0.22, [37, 99, 235]],
+                [0.50, [139, 92, 246]],
+                [0.75, [236, 72, 153]],
+                [1.00, [239, 68, 68]],
+            ];
+            function colorFor(t) {
+                for (let i = 1; i < stops.length; i++) {
+                    if (t <= stops[i][0]) {
+                        const [t0, c0] = stops[i - 1];
+                        const [t1, c1] = stops[i];
+                        const f = (t - t0) / (t1 - t0);
+                        const mix = c0.map((v, k) => Math.round(v + (c1[k] - v) * f));
+                        return `rgb(${mix[0]} ${mix[1]} ${mix[2]})`;
+                    }
+                }
+                return 'rgb(239 68 68)';
             }
+            const scale = c => max === 0 ? 0 : Math.sqrt(c / max);
+            document.getElementById('worldMapLegendBar').style.background =
+                `linear-gradient(to right, ${[0, 0.22, 0.5, 0.75, 1].map(colorFor).join(', ')})`;
+
+            const moveTip = (evt) => {
+                const rect = container.getBoundingClientRect();
+                tooltip.style.left = `${evt.clientX - rect.left}px`;
+                tooltip.style.top = `${evt.clientY - rect.top}px`;
+            };
 
             fetch('/img/world.svg')
                 .then(r => r.text())
                 .then(text => {
                     const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
                     const svg = doc.documentElement;
-                    svg.removeAttribute('width');
-                    svg.removeAttribute('height');
                     svg.classList.add('world-map-svg');
 
                     for (const path of svg.querySelectorAll('path[id]')) {
-                        const id = path.id;
-                        const count = byId[id];
-                        path.setAttribute('fill', colorFor(count || 0));
-                        path.setAttribute('class', count ? 'world-map-hit' : 'world-map-idle');
-                        if (count) {
-                            const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
-                            title.textContent = `${path.getAttribute('aria-label') || id}: ${count.toLocaleString()} attempt(s)`;
-                            path.appendChild(title);
-                        }
+                        const count = byId[path.id] || 0;
+                        path.style.fill = colorFor(scale(count));
+                        if (!count) continue;
+
+                        path.classList.add('world-map-hit');
+                        const name = path.getAttribute('aria-label') || path.id;
+                        path.addEventListener('mouseenter', (e) => {
+                            // SVG has no z-index: re-append so the hover outline is not overdrawn.
+                            path.parentNode.appendChild(path);
+                            tooltip.textContent = `${name} — ${count.toLocaleString()} attempt${count === 1 ? '' : 's'}`;
+                            tooltip.classList.add('visible');
+                            moveTip(e);
+                        });
+                        path.addEventListener('mousemove', moveTip);
+                        path.addEventListener('mouseleave', () => tooltip.classList.remove('visible'));
                     }
                     container.appendChild(svg);
                 })
