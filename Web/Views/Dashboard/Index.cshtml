@@ -337,10 +337,12 @@
                 for (const [key, title] of Object.entries(TOP_TITLES)) {
                     const col = document.querySelector(`#topLists [data-top="${key}"]`);
                     const items = d[key] || [];
+                    // table-layout:fixed makes text-truncate work in all browsers;
+                    // Firefox collapses max-width:0 auto-layout cells to nothing.
                     const rows = items.length
-                        ? items.map(i => `<tr><td class="ps-3 text-truncate" style="max-width:0"><code>${esc(i.name)}</code></td><td class="text-end pe-3">${i.count}</td></tr>`).join('')
+                        ? items.map(i => `<tr><td class="ps-3 text-truncate"><code>${esc(i.name)}</code></td><td class="text-end pe-3" style="width:4rem">${i.count}</td></tr>`).join('')
                         : '<tr><td class="text-center text-muted py-3">No data yet.</td></tr>';
-                    col.innerHTML = `<div class="card h-100"><div class="card-header">${title}</div><div class="card-body p-0"><table class="table table-sm mb-0 align-middle"><tbody>${rows}</tbody></table></div></div>`;
+                    col.innerHTML = `<div class="card h-100"><div class="card-header">${title}</div><div class="card-body p-0"><table class="table table-sm mb-0 align-middle" style="table-layout: fixed"><tbody>${rows}</tbody></table></div></div>`;
                 }
             }
 
