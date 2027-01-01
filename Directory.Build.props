@@ -1,0 +1,6 @@
+<Project>
+  <!-- Shared metadata for all projects. Bump Version here for a new release. -->
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+</Project>
