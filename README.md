@@ -78,8 +78,13 @@ Settings can be overridden with environment variables, e.g.
 `GeoIp__DatabasePath=/app/data/IP2LOCATION-LITE-DB5.CSV` or
 `Honeypots__Telnet__Enabled=false`.
 
-A prebuilt image is published at `forgejo.actun.de/karol/trassh:latest` if you'd rather
-not build it yourself.
+A prebuilt image is published on the GitHub Container Registry as
+[`ghcr.io/fuempf/trassh:latest`](https://github.com/users/fuempf/packages/container/package/trassh)
+if you'd rather not build it yourself:
+
+```bash
+docker pull ghcr.io/fuempf/trassh:latest
+```
 
 ## Running on a host (development)
 
