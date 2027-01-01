@@ -29,15 +29,18 @@ public class LiveDashboardWebSocket
 
     private readonly DashboardSnapshotService _snapshots;
     private readonly AttemptNotifier _notifier;
+    private readonly IHostApplicationLifetime _lifetime;
     private readonly ILogger<LiveDashboardWebSocket> _logger;
 
     public LiveDashboardWebSocket(
         DashboardSnapshotService snapshots,
         AttemptNotifier notifier,
+        IHostApplicationLifetime lifetime,
         ILogger<LiveDashboardWebSocket> logger)
     {
         _snapshots = snapshots;
         _notifier = notifier;
+        _lifetime = lifetime;
         _logger = logger;
     }
 
@@ -50,7 +53,10 @@ public class LiveDashboardWebSocket
         }
 
         using var socket = await context.WebSockets.AcceptWebSocketAsync();
-        using var cts = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
+        // Linked to both the request and host shutdown: without the lifetime token an
+        // open dashboard socket would block graceful shutdown until the 30s timeout.
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(
+            context.RequestAborted, _lifetime.ApplicationStopping);
         var ct = cts.Token;
 
         // The filter the client last sent; refreshes reuse it until told otherwise.
@@ -93,6 +99,11 @@ public class LiveDashboardWebSocket
             Interlocked.Exchange(ref pending, 1);
             debounce.Change(300, Timeout.Infinite);
         }
+
+        // Even without new attempts the timeline window has to slide on with time,
+        // so refresh periodically as well.
+        using var ticker = new Timer(_ => OnChanged(), null,
+            dueTime: TimeSpan.FromSeconds(30), period: TimeSpan.FromSeconds(30));
 
         _notifier.Changed += OnChanged;
         try
