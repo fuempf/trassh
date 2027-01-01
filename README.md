@@ -18,6 +18,7 @@ It listens on several common authentication ports, captures every login attempt
 | POP3     | 1110 | Fake banner, `USER`/`PASS` logged, `Authorization failed` |
 | SMTP     | 1025 | Fake Postfix banner, `AUTH LOGIN`/`AUTH PLAIN` (base64) logged, `535` |
 | IMAP     | 1143 | Fake IMAP4rev1 banner, tagged `LOGIN` logged, `NO AUTHENTICATIONFAILED` |
+| MQTT     | 1883 | Parses MQTT 3.1/3.1.1/5 `CONNECT`, logs embedded username/password, `CONNACK` not authorized |
 
 ## Projects
 
@@ -100,7 +101,8 @@ bar). Port changes require an app restart.
     "Telnet": { "Enabled": true, "Port": 2323 },
     "Pop3":   { "Enabled": true, "Port": 1110 },
     "Smtp":   { "Enabled": true, "Port": 1025 },
-    "Imap":   { "Enabled": true, "Port": 1143 }
+    "Imap":   { "Enabled": true, "Port": 1143 },
+    "Mqtt":   { "Enabled": true, "Port": 1883 }
   }
 }
 ```

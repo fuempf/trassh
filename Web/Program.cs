@@ -31,6 +31,7 @@ builder.Services.AddHostedService<TelnetHoneypotService>();
 builder.Services.AddHostedService<Pop3HoneypotService>();
 builder.Services.AddHostedService<SmtpHoneypotService>();
 builder.Services.AddHostedService<ImapHoneypotService>();
+builder.Services.AddHostedService<MqttHoneypotService>();
 
 var app = builder.Build();
 

@@ -12,4 +12,5 @@ public enum Protocol
     Pop3,
     Smtp,
     Imap,
+    Mqtt,
 }
