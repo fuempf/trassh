@@ -154,7 +154,7 @@
         (function () {
             'use strict';
             const RANGE = '@range';
-            const PROTOCOL = @(protocol == null ? "null" : $"'{protocol}'");
+            const PROTOCOL = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(protocol?.ToString()));
             const PAGE_SIZE = @((int)ViewBag.PageSize);
 
             const PROTOCOL_COLORS = {
