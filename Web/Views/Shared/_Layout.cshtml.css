@@ -41,6 +41,9 @@ button.accept-policy {
 
 .footer {
   width: 100%;
-  white-space: nowrap;
   line-height: 60px;
+}
+
+.footer .attribution {
+  line-height: 1.5;
 }

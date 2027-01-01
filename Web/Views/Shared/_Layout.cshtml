@@ -1,4 +1,5 @@
-﻿<!DOCTYPE html>
+﻿@inject GeoLocation.GeoIpDbProvider GeoIp
+<!DOCTYPE html>
 <html lang="en" data-bs-theme="dark" data-lte-theme-resolved style="color-scheme: dark;">
 <head>
     <meta charset="utf-8" />
@@ -36,6 +37,13 @@
     <footer class="border-top footer text-muted">
         <div class="container">
             &copy; 2026 - Trassh <span class="text-muted">v@(TrasshVersion.Value)</span>
+            <span class="d-block small attribution">
+                World map: <a class="link-body-emphasis" href="https://github.com/svg-maps/world">@@svg-maps/world</a> (CC-BY-4.0)
+                @if (GeoIp.Enabled)
+                {
+                    <text>&middot; This product includes data from <a class="link-body-emphasis" href="https://lite.ip2location.com/">IP2Location LITE</a> (CC-BY-4.0)</text>
+                }
+            </span>
         </div>
     </footer>
     <script src="/lib/jquery/dist/jquery.min.js"></script>
