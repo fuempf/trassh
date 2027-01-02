@@ -201,8 +201,7 @@ offline, using the [IP2Location LITE DB5](https://lite.ip2location.com/) CSV exp
 ## Made with AI
 
 This project was implemented using AI — especially the **Qwen3.8-Flash-Next** model
-running locally on a **Strix Halo** machine, and I can really recommend this setup: a
-small, fast model on a machine like the Strix Halo gives you a capable, private,
+running locally on a **Strix Halo** machine, and I can really recommend this setup: this model on a machine like the Strix Halo gives you a capable, private,
 always-on coding assistant without any cloud subscription or data leaving your box.
 
 ## Credits & licensing
